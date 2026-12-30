@@ -1,0 +1,2567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="./tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --b-bg: #0e0e11;
+      --b-surface: rgba(24, 24, 28, 0.86);
+      --b-card: rgba(22, 22, 26, 0.95);
+      --b-border: rgba(255, 255, 255, 0.08);
+      --b-lime: #9ec335;
+      --b-lime-ink: #0c1204;
+      --sel-border: rgba(255, 255, 255, 0.70);
+      --sel-ring: rgba(255, 255, 255, 0.14);
+      --sel-glow: rgba(255, 255, 255, 0.08);
+    }
+
+    body {
+      background: #0b0c10;
+      color: #f4f4f6;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .canvas-dots {
+      background-color: var(--b-bg);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.025) 0%, transparent 52%),
+        radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px);
+      background-size: 100% 100%, 22px 22px;
+    }
+    .canvas-lines {
+      background-color: var(--b-bg);
+      background-image:
+        linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+    .canvas-plain { background-color: var(--b-bg); }
+
+    .studio-glass {
+      background: var(--b-surface);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border: 1px solid var(--b-border);
+      box-shadow:
+        0 14px 38px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    }
+
+    /* Studio Soft-Glow Native Selection State (Zero harsh borders, zero sharp brackets — pure softbox luminance lift + subtle neutral halo!) */
+    .studio-card {
+      background: var(--b-card);
+      border: 1px solid var(--b-border);
+      border-radius: 16px;
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease, box-shadow 200ms ease;
+    }
+
+    .studio-card-selected {
+      background: rgba(31, 33, 42, 0.96);
+      border-color: rgba(255, 255, 255, 0.24);
+      transform: translateY(-2px);
+      box-shadow:
+        0 26px 60px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        0 0 34px 2px rgba(255, 255, 255, 0.09),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.26);
+    }
+
+    /* Figma UI3 × Linear × Raycast precision dark context menu */
+    .studio-menu {
+      background: rgba(19, 20, 25, 0.96);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.44),
+        0 18px 42px rgba(0, 0, 0, 0.62),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .studio-menu-item {
+      display: flex;
+      width: 100%;
+      height: 30px;
+      align-items: center;
+      gap: 9px;
+      padding: 0 9px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 450;
+      color: #e4e4e7;
+      cursor: pointer;
+      transition: background-color 90ms ease, color 90ms ease;
+    }
+    .studio-menu-item:hover,
+    .studio-menu-item.is-active {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+    .studio-menu-item svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      color: #8b8d98;
+      transition: color 90ms ease;
+    }
+    .studio-menu-item:hover svg,
+    .studio-menu-item.is-active svg {
+      color: #e4e4e7;
+    }
+
+    /* Unified Selected-Node Floating Action Bar (Figma UI3 × Weavy × Lovart × Linear) */
+    .studio-floatbar {
+      background: rgba(19, 20, 25, 0.94);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      height: 38px;
+      padding: 4px;
+      box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.42),
+        0 16px 36px rgba(0, 0, 0, 0.58),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      animation: floatBarIn 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes floatBarIn {
+      from { opacity: 0; transform: translateX(-50%) translateY(4px) scale(0.97); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    }
+    .fb-btn {
+      display: inline-flex;
+      height: 28px;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #e4e4e7;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 100ms ease, color 100ms ease, transform 100ms ease;
+    }
+    .fb-btn:hover { background: rgba(255, 255, 255, 0.085); color: #ffffff; }
+    .fb-btn:active { transform: scale(0.96); }
+    .fb-btn.fb-icon { width: 28px; padding: 0; color: #a1a1aa; }
+    .fb-btn.fb-icon:hover { color: #ffffff; }
+    .fb-btn.fb-danger { color: #a1a1aa; }
+    .fb-btn.fb-danger:hover { background: rgba(255, 110, 104, 0.14); color: #ff8983; }
+    .fb-btn.fb-accent { color: #fafafa; background: rgba(255, 255, 255, 0.12); }
+    .fb-btn.fb-accent:hover { background: rgba(255, 255, 255, 0.20); color: #ffffff; }
+    .fb-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .fb-div { width: 1px; height: 16px; margin: 0 3px; background: rgba(255, 255, 255, 0.09); flex-shrink: 0; }
+
+    .dock-tip { position: relative; }
+    .dock-tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(16, 17, 22, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f4f4f6;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transition: opacity 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 60;
+    }
+    .dock-tip:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .rail-tip { position: relative; }
+    .rail-tip::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: calc(100% + 10px);
+      top: 50%;
+      transform: translateY(-50%) translateX(-4px);
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(16, 17, 22, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f4f4f6;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transition: opacity 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 60;
+    }
+    .rail-tip:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
+
+    .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+
+    /* Zen Mode (Tab / Shift+\) — smoothly hides all floating chrome for 100% pure canvas focus */
+    .zen-hud { transition: opacity 160ms ease, transform 160ms ease; }
+    #app.zen-mode .zen-hud { opacity: 0 !important; pointer-events: none !important; }
+
+    /* Semantic Node Ports — tiny dot at rest, crisp semantic label on hover */
+    .node-port {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      border: 2px solid #15171e;
+      cursor: pointer;
+      z-index: 20;
+      transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 130ms ease;
+    }
+    .node-port:hover {
+      transform: scale(1.38);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+    }
+    .node-port::after {
+      content: attr(data-port-label);
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(16, 17, 22, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #f4f4f6;
+      font-size: 10.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      transition: opacity 120ms ease;
+    }
+    .node-port.port-in::after { right: calc(100% + 8px); }
+    .node-port.port-out::after { left: calc(100% + 8px); }
+    .node-port:hover::after { opacity: 1; }
+
+    /* Interactive SVG Wire Hover + Midpoint Cut Button */
+    .wire-group .wire-visible { transition: stroke-opacity 120ms ease, stroke-width 120ms ease; }
+    .wire-group:hover .wire-visible { stroke-opacity: 0.98; stroke-width: 2.6; }
+    .wire-group .wire-cut { opacity: 0; transition: opacity 120ms ease; }
+    .wire-group:hover .wire-cut { opacity: 1; }
+  </style>
+</head>
+<body class="h-screen w-screen select-none">
+
+  <div id="app" class="relative flex h-screen w-screen flex-col overflow-hidden">
+
+    <!-- ==================== 1. DISTILLED TOP FLOATING 3-ISLAND HUD ==================== -->
+    <header class="zen-hud pointer-events-none fixed inset-x-4 top-3.5 z-40 flex items-center justify-between gap-3">
+      <!-- LEFT ISLAND: Project Menu + Independent Multi-Canvas Tabs -->
+      <div class="studio-glass pointer-events-auto relative flex h-10 items-center gap-1 rounded-full px-1.5 text-xs">
+        <button onclick="togglePopover('pop-project')" class="flex h-8 cursor-pointer items-center gap-2 rounded-full pl-2 pr-2.5 text-zinc-100 transition hover:bg-white/[0.07]">
+          <span class="grid h-6 w-6 place-items-center rounded-full bg-white/[0.1] text-[11px] font-black tracking-tighter text-zinc-50">W</span>
+          <span id="project-title-label" class="max-w-[128px] truncate font-semibold">滑雪_LOVE66</span>
+          <span id="project-dirty-dot" class="hidden h-1.5 w-1.5 rounded-full bg-amber-400" title="有未保存改动"></span>
+          <span class="text-[10px] text-zinc-500">▾</span>
+        </button>
+
+        <span class="mx-0.5 h-4 w-px bg-white/[0.09]"></span>
+        <div id="tabs-strip" class="flex items-center gap-1"></div>
+        <button onclick="createCanvasTab()" class="grid h-7 w-7 cursor-pointer place-items-center rounded-full text-zinc-400 transition hover:bg-white/[0.08] hover:text-zinc-100" title="新建空白画布（独立文件句柄）">+</button>
+
+        <!-- PROJECT MENU POPOVER (Unified .studio-menu 12px/7px concentric precision) -->
+        <div id="pop-project" onclick="event.stopPropagation()" class="studio-menu hidden absolute left-0 top-12 z-50 w-[248px] p-1 text-xs">
+          <div class="flex items-center justify-between px-2.5 pb-1.5 pt-1.5 text-[10.5px] text-zinc-500">
+            <span>绑定文件</span>
+            <span id="tab-file-binding" class="max-w-[145px] truncate font-mono text-zinc-300">滑雪_LOVE66.aicanvas</span>
+          </div>
+          <div class="my-0.5 h-px bg-white/[0.06]"></div>
+          <button onclick="actionProject('new')" class="studio-menu-item justify-between"><span>新建空白画布</span><span class="font-mono text-[10.5px] text-zinc-500">当前标签</span></button>
+          <button onclick="actionProject('open')" class="studio-menu-item justify-between"><span>打开工程文件</span><span class="font-mono text-[10.5px] text-zinc-500">⌘O</span></button>
+          <button onclick="actionProject('save')" class="studio-menu-item justify-between"><span>保存</span><span class="font-mono text-[10.5px] text-zinc-500">⌘S</span></button>
+          <button onclick="actionProject('saveas')" class="studio-menu-item justify-between"><span>另存为</span><span class="font-mono text-[10.5px] text-zinc-500">⇧⌘S</span></button>
+          <div class="my-1 h-px bg-white/[0.06]"></div>
+          <div class="px-2.5 pb-1 pt-0.5 text-[10px] font-medium tracking-[0.04em] text-zinc-500">最近项目</div>
+          <button onclick="actionProject('recent1')" class="studio-menu-item justify-between"><span class="truncate">滑雪_LOVE66.aicanvas</span><span class="text-[10.5px] text-zinc-500">刚刚</span></button>
+          <button onclick="actionProject('recent2')" class="studio-menu-item justify-between"><span class="truncate">XLIM_银白棚拍.aicanvas</span><span class="text-[10.5px] text-zinc-500">昨天</span></button>
+        </div>
+      </div>
+
+      <!-- CENTER ISLAND: Mode Switcher (Clean 40px exact height, zero temporary test controls) -->
+      <div class="studio-glass pointer-events-auto flex h-10 items-center gap-1 rounded-full p-1 text-xs">
+        <button id="mode-btn-image" onclick="switchWorkspaceMode('image')" class="h-8 cursor-pointer rounded-full bg-white/[0.13] px-4 font-semibold text-zinc-50 shadow-sm transition">图片画布</button>
+        <button id="mode-btn-video" onclick="switchWorkspaceMode('video')" class="h-8 cursor-pointer rounded-full px-4 font-medium text-zinc-400 transition hover:text-zinc-100">视频棚</button>
+      </div>
+
+      <!-- RIGHT ISLAND (DISTILLED: Dynamic Queue ONLY when running + API dot + Quiet Save!) -->
+      <div class="studio-glass pointer-events-auto relative flex h-10 items-center gap-1 rounded-full px-1.5 text-xs">
+        <!-- Dynamic Queue Pill: Hidden at rest! Appears automatically when a job is running -->
+        <button id="btn-live-queue" onclick="togglePopover('pop-queue')" class="hidden h-7 cursor-pointer items-center gap-1.5 rounded-full bg-[#9ec335]/15 px-2.5 font-medium text-[#d9f99d] transition hover:bg-[#9ec335]/25">
+          <span class="h-1.5 w-1.5 animate-ping rounded-full bg-[#9ec335]"></span>
+          <span id="live-queue-text">生成中 1</span>
+        </button>
+
+        <button onclick="openModal('modal-settings')" class="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-zinc-300 transition hover:bg-white/[0.08]" title="API 与模型设置">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#9ec335]"></span>
+          <span>API</span>
+        </button>
+
+        <button onclick="actionProject('save')" class="h-7 cursor-pointer rounded-full bg-zinc-100 px-3.5 font-semibold text-zinc-950 transition hover:bg-white">保存</button>
+
+        <!-- Running Queue Popover (Unified .studio-menu) -->
+        <div id="pop-queue" onclick="event.stopPropagation()" class="studio-menu hidden absolute right-0 top-12 z-50 w-[252px] p-2.5 text-xs space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="font-medium text-zinc-100">运行中任务</span>
+            <button onclick="stopRunningGen()" class="cursor-pointer text-[11px] text-rose-300 hover:underline">停止</button>
+          </div>
+          <div id="queue-detail" class="rounded-[8px] bg-white/[0.04] px-2.5 py-2 text-[11px] text-zinc-300">产品替换融合 · 4K 生成中…</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ZEN MODE EXIT PILL (Visible ONLY when Zen Mode is active) -->
+    <button id="zen-exit-pill" onclick="toggleZenMode(false)" class="studio-glass hidden fixed right-4 top-3.5 z-50 h-8 cursor-pointer items-center gap-2 rounded-full px-3 text-[11.5px] font-medium text-zinc-200 transition hover:bg-white/[0.12] hover:text-white">
+      <span>退出禅模式</span>
+      <span class="rounded bg-white/[0.1] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">Tab</span>
+    </button>
+
+    <!-- ==================== 2. IMAGE STUDIO WORKSPACE ==================== -->
+    <main id="workspace-image" class="canvas-dots relative flex-1 overflow-hidden">
+
+      <!-- SLIM 3-ICON LEFT RAIL (Merged Assets+Backups / Prompt Library / Layers — zero clutter!) -->
+      <aside class="zen-hud studio-glass fixed left-4 top-1/2 z-30 flex w-12 -translate-y-1/2 flex-col items-center gap-1.5 rounded-[16px] py-2">
+        <button onclick="openDrawer('drawer-media')" data-tip="素材与返图" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl text-zinc-300 transition hover:bg-white/[0.09] hover:text-zinc-50">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        </button>
+        <button onclick="openDrawer('drawer-prompts')" data-tip="提示词库" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl text-zinc-300 transition hover:bg-white/[0.09] hover:text-zinc-50">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        </button>
+        <button onclick="openDrawer('drawer-layers')" data-tip="节点目录" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl text-zinc-300 transition hover:bg-white/[0.09] hover:text-zinc-50">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>
+        </button>
+      </aside>
+
+      <!-- UNIFIED NODE-ANCHORED SELECTION FLOATING TOOLBAR (Single & Multi-Select · Figma UI3 × Weavy × Lovart) -->
+      <div id="selection-toolbar" onclick="event.stopPropagation()" class="zen-hud studio-floatbar hidden fixed z-40 flex items-center gap-0.5 text-xs" style="transform: translateX(-50%);"></div>
+
+      <!-- COMPACT EMPTY CANVAS QUICK-START (Clean, non-marketing, vanishes immediately on first node) -->
+      <div id="empty-onboarding" class="hidden absolute inset-0 z-10 flex items-center justify-center px-6">
+        <div class="w-full max-w-[620px] space-y-5 text-center">
+          <div class="space-y-1">
+            <h2 class="text-lg font-semibold tracking-tight text-zinc-100">粘贴参考图，或直接选一条常用链路</h2>
+            <p class="text-xs text-zinc-500">Ctrl+V 粘贴图片 · 右键空白建节点 · 点右下角唤起 AI 助手</p>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-left">
+            <button onclick="loadPresetWorkflow('replace')" class="studio-card cursor-pointer p-3.5 text-left transition hover:-translate-y-0.5 hover:border-white/25">
+              <div class="text-xs font-semibold text-zinc-100">产品替换融合</div>
+              <div class="mt-1 text-[11px] text-zinc-400">底图 + 真产品 + 局部重绘</div>
+            </button>
+            <button onclick="loadPresetWorkflow('handheld')" class="studio-card cursor-pointer p-3.5 text-left transition hover:-translate-y-0.5 hover:border-white/20">
+              <div class="text-xs font-semibold text-zinc-100">模特手持换品</div>
+              <div class="mt-1 text-[11px] text-zinc-400">手势重构 + 广角握持</div>
+            </button>
+            <button onclick="loadPresetWorkflow('relight')" class="studio-card cursor-pointer p-3.5 text-left transition hover:-translate-y-0.5 hover:border-white/20">
+              <div class="text-xs font-semibold text-zinc-100">单图重塑光影</div>
+              <div class="mt-1 text-[11px] text-zinc-400">锁机身几何换棚拍扫光</div>
+            </button>
+            <button onclick="openModal('modal-mask')" class="studio-card cursor-pointer p-3.5 text-left transition hover:-translate-y-0.5 hover:border-white/20">
+              <div class="text-xs font-semibold text-zinc-100">4K 局部精修</div>
+              <div class="mt-1 text-[11px] text-zinc-400">修小字 / UI / 手指细节</div>
+            </button>
+          </div>
+          <div class="flex items-center justify-center gap-2 text-[11px] text-zinc-500">
+            <span>最近：</span>
+            <button onclick="loadPresetWorkflow('replace')" class="cursor-pointer rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-zinc-300 hover:bg-white/[0.09]">滑雪_LOVE66.aicanvas</button>
+            <button onclick="loadPresetWorkflow('relight')" class="cursor-pointer rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1 text-zinc-300 hover:bg-white/[0.09]">XLIM_棚拍精修.aicanvas</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE CANVAS STAGE (Zero permanent right inspector — right side belongs 100% to AI Chat!) -->
+      <div id="canvas-stage" oncontextmenu="showContextMenu(event)" onclick="handleCanvasBlankClick(event)" class="relative h-full w-full transition-transform duration-200">
+        <svg id="canvas-wires" class="pointer-events-none absolute inset-0 h-full w-full"></svg>
+        <div id="canvas-nodes" class="absolute inset-0"></div>
+      </div>
+
+      <!-- PRECISION CONTEXT MENU (Figma UI3 × Linear × Raycast × Weavy specs: 12px/7px concentric, 14px monochrome icons, unified 30px rows, keyboard nav) -->
+      <div id="context-menu" onclick="event.stopPropagation()" class="studio-menu hidden fixed z-50 w-[236px] select-none">
+        <!-- Full-width borderless Raycast/Weavy autofocus search header -->
+        <div class="flex h-9 items-center gap-2 border-b border-white/[0.06] px-3">
+          <svg class="h-3.5 w-3.5 shrink-0 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="ctx-search-input" oninput="renderRightClickCatalog(this.value)" onkeydown="handleCtxSearchKey(event)" placeholder="搜索节点或命令…" class="w-full bg-transparent text-[12px] text-zinc-100 placeholder:text-zinc-500 outline-none" />
+          <span class="font-mono text-[10px] text-zinc-600">↵</span>
+        </div>
+
+        <div class="p-1">
+          <!-- Unified vertical list (populated dynamically) -->
+          <div id="ctx-main-list"></div>
+
+          <!-- Secondary nodes flyout trigger (hidden during active search) -->
+          <div id="ctx-more-wrap" class="group/more relative">
+            <button class="studio-menu-item justify-between text-zinc-300">
+              <span class="flex items-center gap-[9px]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                <span>更多节点</span>
+              </span>
+              <svg class="h-3.5 w-3.5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <div id="ctx-more-submenu" class="studio-menu invisible absolute left-[calc(100%+6px)] top-[-4px] z-50 w-[196px] p-1 opacity-0 transition-opacity duration-100 group-hover/more:visible group-hover/more:opacity-100"></div>
+          </div>
+
+          <div id="ctx-footer-wrap">
+            <div class="my-1 h-px bg-white/[0.06]"></div>
+            <button onclick="doUndo(); hideContextMenu()" class="studio-menu-item justify-between">
+              <span class="flex items-center gap-[9px]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+                <span>撤销</span>
+              </span>
+              <span class="font-mono text-[11px] text-zinc-500">⌘Z</span>
+            </button>
+            <button onclick="selectAllNodes(); hideContextMenu()" class="studio-menu-item justify-between">
+              <span class="flex items-center gap-[9px]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" stroke-dasharray="3 2"/></svg>
+                <span>全选节点</span>
+              </span>
+              <span class="font-mono text-[11px] text-zinc-500">⌘A</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- COMPATIBLE DOWNSTREAM QUICK-CONNECT POPOVER (Triggered by clicking any output port dot · Unified 236px .studio-menu) -->
+      <div id="pop-port-connect" onclick="event.stopPropagation()" class="studio-menu hidden fixed z-50 w-[236px] select-none p-1">
+        <div class="flex items-center justify-between px-2.5 pb-1 pt-1 text-[10px] font-medium tracking-[0.04em] text-zinc-500">
+          <span id="port-connect-title">从当前输出接下游</span>
+          <span class="font-mono text-[9.5px] text-zinc-600">自动连线</span>
+        </div>
+        <div id="port-connect-list"></div>
+      </div>
+
+      <!-- ==================== BOTTOM UNIFIED 44px HIGH-FREQUENCY DOCKS ==================== -->
+      <!-- Bottom-Left: Minimal View Pill (Low-frequency bg/arrange/zen tucked in 100% ▾) -->
+      <div class="zen-hud studio-glass fixed bottom-4 left-4 z-30 flex h-11 items-center gap-1 rounded-full px-2 text-xs text-zinc-300">
+        <button id="tool-select" onclick="setCanvasTool('select')" data-tip="选择 (V)" class="dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/[0.12] text-zinc-50">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
+        </button>
+        <button id="tool-pan" onclick="setCanvasTool('pan')" data-tip="平移 (H / 空格)" class="dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/[0.08]">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        </button>
+        <span class="mx-0.5 h-4 w-px bg-white/[0.09]"></span>
+        <button onclick="togglePopover('pop-view-menu')" id="zoom-label-left" data-tip="视图 · 禅模式 · 背景" class="dock-tip flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono tabular-nums text-zinc-200 hover:bg-white/[0.08]">
+          <span>100%</span><span class="text-[10px] text-zinc-500">▾</span>
+        </button>
+      </div>
+
+      <!-- Center: Distilled 4-Icon Atomic Creation Bar (Image · Prompt · Mask · + All Nodes) -->
+      <div class="zen-hud studio-glass fixed bottom-4 left-1/2 z-30 flex h-11 -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full px-2 text-zinc-200">
+        <button onclick="spawnQuickNode('image')" data-tip="添加图片 (I)" class="dock-tip grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition hover:bg-white/[0.1] hover:text-white">
+          <svg class="h-[16px] w-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        </button>
+        <button onclick="spawnQuickNode('prompt')" data-tip="新建提示词 (T)" class="dock-tip grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition hover:bg-white/[0.1] hover:text-white">
+          <svg class="h-[16px] w-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg>
+        </button>
+        <button onclick="openModal('modal-mask')" data-tip="局部蒙版 (M)" class="dock-tip grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition hover:bg-white/[0.1] hover:text-white">
+          <svg class="h-[16px] w-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <span class="mx-1 h-4 w-px shrink-0 bg-white/[0.1]"></span>
+        <button onclick="openRightClickCatalogCentered(event)" data-tip="全部生图节点 (+)" class="dock-tip grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white/[0.12] text-zinc-50 transition hover:bg-white/[0.22]">
+          <svg class="h-[16px] w-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+
+      <!-- View / Arrange / Zen / Background Popover (Unified .studio-menu 12px/7px) -->
+      <div id="pop-view-menu" onclick="event.stopPropagation()" class="studio-menu hidden fixed bottom-[68px] left-4 z-50 w-[212px] p-1 text-xs">
+        <button onclick="fitCanvas(); closePopovers()" class="studio-menu-item justify-between"><span>适应全画布</span><span class="font-mono text-[10.5px] text-zinc-500">F</span></button>
+        <button onclick="cycleZoom(); closePopovers()" class="studio-menu-item justify-between"><span>切换缩放</span><span class="font-mono text-[10.5px] text-zinc-500">⌘0</span></button>
+        <button onclick="selectAllNodes(); closePopovers()" class="studio-menu-item justify-between"><span>一键整理画布</span><span class="font-mono text-[10.5px] text-zinc-500">⇧L</span></button>
+        <button onclick="toggleZenMode(); closePopovers()" class="studio-menu-item justify-between"><span>专注禅模式</span><span class="font-mono text-[10.5px] text-zinc-500">Tab</span></button>
+        <div class="my-1 h-px bg-white/[0.06]"></div>
+        <div class="px-2.5 pb-1 pt-0.5 text-[10px] font-medium tracking-[0.04em] text-zinc-500">画布背景</div>
+        <div class="grid grid-cols-3 gap-1 px-1 pb-1">
+          <button onclick="setBgStyle(0)" class="cursor-pointer rounded-[7px] bg-white/[0.09] py-1.5 text-[11px] font-medium text-zinc-100">点阵</button>
+          <button onclick="setBgStyle(1)" class="cursor-pointer rounded-[7px] py-1.5 text-[11px] text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100">网格</button>
+          <button onclick="setBgStyle(2)" class="cursor-pointer rounded-[7px] py-1.5 text-[11px] text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100">纯暗</button>
+        </div>
+      </div>
+
+      <!-- Bottom-Right: Draggable Proposal 4 Mini AI Prompt Bar (44px unified height) -->
+      <div id="ai-launcher-wrap" class="zen-hud fixed bottom-4 right-4 z-30">
+        <div class="pointer-events-none absolute inset-x-3 -bottom-1 h-3 rounded-full bg-[#9ec335]/45 blur-lg"></div>
+        <button id="ai-launcher-btn" class="studio-glass relative flex h-11 w-[216px] cursor-grab items-center gap-2.5 rounded-full pl-3.5 pr-1.5 text-xs active:cursor-grabbing" title="轻点展开 AI 对话 · 按住可拖动">
+          <svg class="h-4 w-4 shrink-0 text-[#c9eb70]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/></svg>
+          <span class="flex-1 truncate text-left font-medium text-zinc-200">问 AI 助手点什么…</span>
+          <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-bold text-[#0c1204]" style="background: linear-gradient(135deg, #dcf88b 0%, #9ec335 100%);">↑</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- ==================== 3. VIDEO STUDIO WORKSPACE (Full Infinite Node-Wiring Canvas · Scheme B) ==================== -->
+    <section id="workspace-video" class="canvas-dots hidden relative h-screen w-screen overflow-hidden">
+      <!-- Video Left Floating Rail (Nodes / Presets / Sync Image Assets / Add Shot / Bottom Preview Dock) -->
+      <aside class="zen-hud studio-glass fixed left-4 top-1/2 z-30 flex w-12 -translate-y-1/2 flex-col items-center gap-1.5 rounded-[16px] py-2">
+        <button onclick="toggleVideoDrawer('vnodes')" data-tip="视频节点列表" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl text-zinc-300 transition hover:bg-white/[0.09] hover:text-white">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>
+        </button>
+        <button onclick="toggleVideoDrawer('vpresets')" data-tip="运镜与节奏预设" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl text-zinc-300 transition hover:bg-white/[0.09] hover:text-white">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>
+        </button>
+        <button onclick="toggleVideoDrawer('vassets')" data-tip="同步图片画布成品" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl text-zinc-300 transition hover:bg-white/[0.09] hover:text-white">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        </button>
+        <button onclick="addVideoStudioNode('video')" data-tip="添加新视频镜头" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl bg-white/[0.14] text-zinc-50 transition hover:bg-white/[0.22]">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <span class="my-0.5 h-px w-5 bg-white/[0.1]"></span>
+        <button id="btn-video-dock-toggle" onclick="toggleVideoDock()" data-tip="展开/收起底部连播轨" class="rail-tip grid h-9 w-9 cursor-pointer place-items-center rounded-2xl text-zinc-300 transition hover:bg-white/[0.09] hover:text-white">
+          <svg class="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg>
+        </button>
+      </aside>
+
+      <!-- Video Left Docked Drawer (Flush to left edge — Figma UI3 docked rail discipline, zero edge gap leak) -->
+      <aside id="video-side-drawer" class="studio-glass hidden fixed bottom-0 left-0 top-[58px] z-40 flex w-[288px] flex-col rounded-tr-[16px] border-b-0 border-l-0 p-3.5 text-xs">
+        <div class="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-2.5">
+          <span id="video-drawer-title" class="font-semibold text-zinc-100">节点列表</span>
+          <button onclick="toggleVideoDrawer(null)" class="cursor-pointer text-zinc-400 hover:text-zinc-100">✕</button>
+        </div>
+        <div id="video-drawer-body" class="thin-scroll flex-1 space-y-1.5 overflow-y-auto"></div>
+      </aside>
+
+      <!-- Infinite Video Node-Wiring Stage -->
+      <div id="video-stage" onclick="selectVideoNode(null)" class="relative h-full w-full">
+        <svg id="video-wires" class="pointer-events-auto absolute inset-0 h-full w-full"></svg>
+        <div id="video-nodes" class="absolute inset-0"></div>
+      </div>
+
+      <!-- Unified Selected-Node Floating Toolbar for Video Studio (Shown ONLY on keyframe/script nodes to avoid sandwiching video shots!) -->
+      <div id="video-selection-toolbar" onclick="event.stopPropagation()" class="zen-hud studio-floatbar hidden fixed z-40 flex items-center gap-0.5 text-xs" style="transform: translateX(-50%);"></div>
+
+      <!-- Node-Anchored Floating Creation Console (Matches real LibtvFloatingConsole) -->
+      <div id="video-floating-console" onclick="event.stopPropagation()" class="zen-hud studio-glass hidden fixed z-40 w-[610px] max-w-[92vw] rounded-[16px] p-3 text-xs"></div>
+
+      <!-- Bottom-Left Video Canvas Toolbar (Select / Connect Wire Mode / Auto Layout / Zoom) -->
+      <div id="video-bottom-tools" class="zen-hud studio-glass fixed bottom-4 left-4 z-30 flex h-11 items-center gap-1 rounded-full px-2 text-xs text-zinc-300 transition-all">
+        <button id="vtool-select" onclick="setVideoToolMode('select')" data-tip="选择节点" class="dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/[0.12] text-zinc-50">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
+        </button>
+        <button id="vtool-connect" onclick="setVideoToolMode('connect')" data-tip="连线模式（先点源节点再点目标）" class="dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/[0.08]">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg>
+        </button>
+        <span class="mx-0.5 h-4 w-px bg-white/[0.1]"></span>
+        <button onclick="addVideoStudioNode('image')" data-tip="添加关键帧图" class="dock-tip flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11.5px] text-zinc-200 hover:bg-white/[0.08]">+ 关键帧</button>
+        <button onclick="addVideoStudioNode('text')" data-tip="添加脚本提示词" class="dock-tip flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11.5px] text-zinc-200 hover:bg-white/[0.08]">+ 脚本</button>
+        <button onclick="autoLayoutVideoNodes()" data-tip="自动整理视频连线" class="dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/[0.08]">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+        </button>
+      </div>
+
+      <!-- Collapsible Bottom Storyboard / Multi-Clip Preview Dock (Matches real LibtvBottomEditorDock) -->
+      <div id="video-bottom-dock" onclick="event.stopPropagation()" class="studio-glass hidden fixed bottom-4 left-[76px] right-4 z-40 flex h-[142px] items-center gap-3.5 rounded-[16px] px-3.5 py-2.5 text-xs">
+        <div class="relative flex h-[116px] w-[196px] shrink-0 flex-col justify-between overflow-hidden rounded-[12px] border border-white/[0.08] bg-gradient-to-br from-sky-900 via-slate-900 to-orange-900/75 p-2.5">
+          <span id="vdock-monitor-label" class="w-fit rounded-full bg-black/60 px-2 py-0.5 font-mono text-[10px] text-zinc-200">镜头 01 · 00:02</span>
+          <div class="mx-auto grid h-8 w-8 place-items-center rounded-full bg-white/15 text-xs">▶</div>
+          <div class="h-1 rounded-full bg-white/[0.14]"><div class="h-full w-2/5 rounded-full bg-[#9ec335]"></div></div>
+        </div>
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+              <button onclick="flashToast('正在按连线顺序连播全部视频镜头')" class="cursor-pointer rounded-xl px-3 py-1.5 font-bold text-[#0c1204]" style="background: var(--b-lime);">▶ 连播预览</button>
+              <button onclick="flashToast('已切换：仅看星标定版镜头')" class="cursor-pointer rounded-xl border border-white/[0.08] bg-white/[0.05] px-2.5 py-1.5 text-zinc-200 hover:bg-white/[0.1]">★ 仅看星标定版</button>
+              <button onclick="flashToast('已挂载本地 BGM 音轨')" class="cursor-pointer rounded-xl border border-white/[0.08] bg-white/[0.05] px-2.5 py-1.5 text-zinc-200 hover:bg-white/[0.1]">♪ 导入 BGM</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="flashToast('已批量导出 2 条高清原片')" class="cursor-pointer rounded-xl border border-white/[0.08] bg-white/[0.05] px-2.5 py-1.5 text-zinc-200 hover:bg-white/[0.1]">导出原片 (2)</button>
+              <button onclick="toggleVideoDock()" class="grid h-7 w-7 cursor-pointer place-items-center rounded-lg text-zinc-400 hover:bg-white/[0.08] hover:text-white">✕</button>
+            </div>
+          </div>
+          <div id="vdock-clips-strip" class="flex items-center gap-2 overflow-x-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. MERGED LEFT DRAWERS (ONLY 3!) ==================== -->
+    <div id="drawer-backdrop" onclick="closeAllDrawers()" class="hidden fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"></div>
+
+    <!-- Drawer 1: MERGED Assets + History Backups (Flush left edge — zero canvas edge leak!) -->
+    <aside id="drawer-media" class="studio-glass hidden fixed bottom-0 left-0 top-[58px] z-50 flex w-[410px] flex-col rounded-tr-[16px] border-b-0 border-l-0 p-4 text-xs">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <div class="flex items-center gap-1 rounded-full bg-white/[0.06] p-0.5 text-[11.5px]">
+          <button id="mtab-history" onclick="switchMediaTab('history')" class="cursor-pointer rounded-full bg-white/[0.14] px-3 py-1 font-semibold text-zinc-50">历史返图</button>
+          <button id="mtab-brand" onclick="switchMediaTab('brand')" class="cursor-pointer rounded-full px-3 py-1 text-zinc-400 hover:text-zinc-100">品牌产品库</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="flashToast('已检查未落盘任务（无新增待恢复）')" class="cursor-pointer rounded-lg border border-white/[0.1] px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-white/[0.08]">↻ 恢复</button>
+          <button onclick="closeAllDrawers()" class="cursor-pointer px-1 text-zinc-400 hover:text-zinc-100">✕</button>
+        </div>
+      </div>
+
+      <!-- History Tab -->
+      <div id="mpane-history" class="thin-scroll mt-3 grid flex-1 grid-cols-2 gap-2.5 overflow-y-auto content-start">
+        <article onclick="closeAllDrawers(); openLightbox('after')" class="group cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] transition hover:border-white/25">
+          <div class="relative flex h-36 flex-col justify-end bg-gradient-to-br from-sky-800 via-slate-800 to-orange-800/80 p-2">
+            <div class="flex gap-1.5 opacity-0 transition group-hover:opacity-100">
+              <button onclick="event.stopPropagation(); closeAllDrawers(); spawnQuickNode('image', '滑雪_LOVE66')" class="flex-1 cursor-pointer rounded-lg bg-black/70 py-1 text-[11px] text-zinc-100 backdrop-blur">发画布</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-2 text-[11px]"><span class="truncate text-zinc-200">滑雪_LOVE66</span><span class="font-mono text-[10px] text-zinc-500">4K</span></div>
+        </article>
+        <article onclick="closeAllDrawers(); openLightbox('before')" class="group cursor-pointer overflow-hidden rounded-2xl border border-amber-400/25 bg-white/[0.03]">
+          <div class="relative flex h-36 flex-col justify-between bg-gradient-to-br from-teal-900 via-slate-900 to-zinc-800 p-2">
+            <span class="w-fit rounded-full bg-amber-400/90 px-2 py-0.5 text-[10px] font-bold text-zinc-950">原始备份</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-2 text-[11px]"><span class="truncate text-zinc-300">未过校验原返图</span><span class="text-[10px] text-zinc-500">仅查看</span></div>
+        </article>
+      </div>
+
+      <!-- Brand Products Tab -->
+      <div id="mpane-brand" class="hidden thin-scroll mt-3 grid flex-1 grid-cols-2 gap-2.5 overflow-y-auto content-start">
+        <button onclick="closeAllDrawers(); spawnQuickNode('image', 'OXBAR LOVE 66')" class="cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2.5 text-left transition hover:border-white/25">
+          <div class="mb-2 flex h-28 items-center justify-center rounded-xl bg-black/35"><div class="h-16 w-7 rounded bg-gradient-to-b from-zinc-200 via-rose-500 to-amber-500"></div></div>
+          <div class="font-medium text-zinc-100">OXBAR LOVE 66</div>
+        </button>
+        <button onclick="closeAllDrawers(); spawnQuickNode('image', 'OXVA XLIM Pro')" class="cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2.5 text-left transition hover:border-white/25">
+          <div class="mb-2 flex h-28 items-center justify-center rounded-xl bg-black/35"><div class="h-16 w-6 rounded-md bg-gradient-to-b from-zinc-300 via-zinc-500 to-zinc-800"></div></div>
+          <div class="font-medium text-zinc-100">OXVA XLIM Pro</div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Drawer 2: Prompt Library (Flush left edge) -->
+    <aside id="drawer-prompts" class="studio-glass hidden fixed bottom-0 left-0 top-[58px] z-50 flex w-[330px] flex-col rounded-tr-[16px] border-b-0 border-l-0 p-4 text-xs">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <span class="font-semibold text-zinc-100">常用提示词库</span>
+        <button onclick="closeAllDrawers()" class="cursor-pointer text-zinc-400 hover:text-zinc-100">✕</button>
+      </div>
+      <div class="thin-scroll mt-3 flex-1 space-y-2.5 overflow-y-auto">
+        <button onclick="applyPromptFromLib('滑雪手持替换')" class="w-full cursor-pointer rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-white/25">
+          <div class="font-semibold text-zinc-100">30ml 烟油瓶 · 滑雪手持替换</div>
+          <p class="mt-1 line-clamp-2 text-[11px] text-zinc-400">口红级真实手持比例、乳白磨砂竖纹盖、四层雪地物理光影…</p>
+        </button>
+        <button onclick="applyPromptFromLib('3C 棚拍掠射光')" class="w-full cursor-pointer rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left transition hover:border-white/25">
+          <div class="font-semibold text-zinc-100">OXVA 3C 旗舰 · 高调银白掠射棚拍</div>
+          <p class="mt-1 line-clamp-2 text-[11px] text-zinc-400">25°–35° 窄条形柔光箱纵向扫光 + 冷中性轮廓光 + 暗部高级灰…</p>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Drawer 3: Layers (Flush left edge) -->
+    <aside id="drawer-layers" class="studio-glass hidden fixed bottom-0 left-0 top-[58px] z-50 flex w-[280px] flex-col rounded-tr-[16px] border-b-0 border-l-0 p-4 text-xs">
+      <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <span class="font-semibold text-zinc-100">当前画布节点</span>
+        <button onclick="closeAllDrawers()" class="cursor-pointer text-zinc-400 hover:text-zinc-100">✕</button>
+      </div>
+      <div id="layers-list" class="thin-scroll mt-3 flex-1 space-y-1.5 overflow-y-auto"></div>
+    </aside>
+
+    <!-- ==================== 5. RIGHT AI CHAT SIDEBAR (Docked Flush Right Edge — Zero Edge Gap Leak!) ==================== -->
+    <aside id="drawer-ai-chat" class="studio-glass hidden fixed bottom-0 right-0 top-[58px] z-50 flex w-[392px] max-w-[92vw] flex-col overflow-hidden rounded-tl-[16px] border-b-0 border-r-0 text-xs">
+      <div class="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+        <div class="flex items-center gap-2"><span class="text-[#c9eb70]">✦</span><span class="font-semibold text-zinc-100">AI 助手</span></div>
+        <button onclick="toggleAiSidebar(false)" class="grid h-7 w-7 cursor-pointer place-items-center rounded-lg text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100">✕</button>
+      </div>
+      <div id="ai-chat-feed" class="thin-scroll flex-1 space-y-3 overflow-y-auto p-4 leading-relaxed">
+        <div class="ml-auto w-fit max-w-[85%] rounded-2xl bg-white/[0.09] px-3.5 py-2 text-zinc-100">帮我看下滑雪图，LOVE 66 怎么融最自然？</div>
+        <div class="space-y-2 text-zinc-200">
+          <p>30ml 瓶体控在口红级比例，右侧补雪地晴日扫光，乳白盖保留柔透射即可。</p>
+          <button onclick="toggleAiSidebar(false); loadPresetWorkflow('replace')" class="cursor-pointer rounded-xl bg-zinc-100 px-3 py-1.5 font-semibold text-zinc-950 hover:bg-white">一键落画布建线</button>
+        </div>
+      </div>
+      <div class="border-t border-white/[0.07] p-3">
+        <div class="rounded-2xl border border-white/[0.08] bg-black/35 p-2.5">
+          <textarea id="ai-chat-input" rows="2" placeholder="发消息给 Antigravity…" class="w-full resize-none border-0 bg-transparent text-xs text-zinc-100 placeholder:text-zinc-500 outline-none"></textarea>
+          <div class="mt-1.5 flex items-center justify-between">
+            <div class="relative">
+              <button onclick="toggleStudioSelect('ai-model-pop', event)" class="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-zinc-300 transition hover:bg-white/[0.08]">
+                <span id="ai-model-label">Antigravity · neon-high</span>
+                <svg class="h-3 w-3 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div id="ai-model-pop" class="studio-menu hidden absolute bottom-[calc(100%+6px)] left-0 z-50 w-[204px] p-1">
+                <button onclick="pickAiChatModel('Antigravity · neon-high', event)" class="studio-menu-item justify-between text-[11.5px]"><span>Antigravity · neon-high</span><span class="text-zinc-200">✓</span></button>
+                <button onclick="pickAiChatModel('Codex · gpt-6.3-astra', event)" class="studio-menu-item justify-between text-[11.5px]"><span>Codex · gpt-6.3-astra</span><span></span></button>
+              </div>
+            </div>
+            <button onclick="sendMockChat()" class="grid h-7 w-7 cursor-pointer place-items-center rounded-full font-bold text-[#0c1204]" style="background: var(--b-lime);">↑</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== 6. DISTILLED SECONDARY MODALS ==================== -->
+
+    <!-- MODAL 1: 2-TAB SETTINGS (No bloated 4 empty tabs!) -->
+    <div id="modal-settings" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-5 backdrop-blur-md">
+      <div class="studio-card flex h-[540px] w-full max-w-[840px] overflow-hidden text-xs">
+        <aside class="flex w-[184px] flex-col border-r border-white/[0.08] bg-black/25 p-3">
+          <div class="mb-3 px-2 font-semibold text-zinc-100">设置</div>
+          <div class="space-y-1">
+            <button onclick="switchSettingsTab('api', this)" class="set-nav-btn flex w-full cursor-pointer items-center justify-between rounded-xl bg-white/[0.1] px-3 py-2 font-medium text-zinc-100"><span>API 与模型</span><span class="h-1.5 w-1.5 rounded-full bg-[#9ec335]"></span></button>
+            <button onclick="switchSettingsTab('prefs', this)" class="set-nav-btn flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-zinc-400 hover:bg-white/[0.05]"><span>超分与偏好</span></button>
+          </div>
+        </aside>
+        <div class="flex flex-1 flex-col">
+          <div class="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
+            <h3 class="text-sm font-semibold text-zinc-100">API 通道与模型</h3>
+            <button onclick="closeModal('modal-settings')" class="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100">✕</button>
+          </div>
+          <div class="thin-scroll flex-1 overflow-y-auto p-5 space-y-3.5">
+            <div data-setpane="api" class="space-y-3">
+              <div class="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-zinc-100">001 · 12AI 主通道</span>
+                  <span class="text-[11px] text-zinc-300"><span class="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-[#9ec335] align-middle"></span>已连通 · 12 模型</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <input type="text" value="https://cdn.12ai.org" class="rounded-xl border border-white/[0.09] bg-black/40 px-3 py-2 font-mono text-zinc-200 outline-none focus:border-white/30" />
+                  <input type="password" value="sk-masked-001" class="rounded-xl border border-white/[0.09] bg-black/40 px-3 py-2 font-mono text-zinc-200 outline-none focus:border-white/30" />
+                </div>
+                <div class="flex items-center justify-between">
+                  <div class="flex flex-wrap gap-1 font-mono text-[10.5px]">
+                    <span class="rounded-md bg-white/[0.12] px-2 py-0.5 text-zinc-100">gemini-3-pro-image</span>
+                    <span class="rounded-md bg-white/[0.06] px-2 py-0.5 text-zinc-300">gpt-image-2</span>
+                    <span class="rounded-md bg-white/[0.06] px-2 py-0.5 text-zinc-300">seedream-4.5</span>
+                  </div>
+                  <button onclick="this.textContent='✓ 正常 (164ms)'" class="cursor-pointer rounded-xl border border-white/[0.1] px-3 py-1 text-zinc-200 hover:bg-white/[0.06]">测试</button>
+                </div>
+              </div>
+              <div class="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4 space-y-3">
+                <div class="flex items-center justify-between"><span class="font-semibold text-zinc-100">002 · Agnes 通道</span><span class="text-[11px] text-zinc-500">已配置</span></div>
+                <div class="grid grid-cols-2 gap-3">
+                  <input type="text" value="https://apihub.agnes-ai.com" class="rounded-xl border border-white/[0.09] bg-black/40 px-3 py-2 font-mono text-zinc-200 outline-none" />
+                  <input type="password" value="ag-masked-002" class="rounded-xl border border-white/[0.09] bg-black/40 px-3 py-2 font-mono text-zinc-200 outline-none" />
+                </div>
+              </div>
+            </div>
+            <div data-setpane="prefs" class="hidden space-y-3">
+              <div class="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
+                <div><div class="font-semibold text-zinc-100">本地 Real-ESRGAN 坏图自动拦截</div><div class="text-[11px] text-zinc-400">发现黑图/黑带自动回退干净原图，静默保护</div></div>
+                <span class="text-zinc-200 font-medium">已开启</span>
+              </div>
+              <div class="flex items-center justify-between rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
+                <div><div class="font-semibold text-zinc-100">多画布标签文件句柄严格隔离</div><div class="text-[11px] text-zinc-400">新建画布首次保存走另存为，绝不覆写原工程</div></div>
+                <span class="text-zinc-200 font-medium">已开启</span>
+              </div>
+            </div>
+          </div>
+          <footer class="flex justify-end gap-2 border-t border-white/[0.08] px-5 py-3">
+            <button onclick="closeModal('modal-settings')" class="cursor-pointer rounded-xl border border-white/[0.1] px-4 py-1.5 text-zinc-300 hover:bg-white/[0.06]">取消</button>
+            <button onclick="closeModal('modal-settings'); flashToast('设置已保存')" class="cursor-pointer rounded-xl px-4 py-1.5 font-bold text-[#0c1204]" style="background: var(--b-lime);">保存</button>
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: COMPLETE FLOW LOCAL MASK & ANNOTATION EDITOR (Matches real ImageAnnotationEditor: tools + layers + direct-edit bar, zero 248px text wall!) -->
+    <div id="modal-mask" class="hidden fixed inset-0 z-50 flex flex-col bg-[#0b0c10]/96 backdrop-blur-2xl select-none">
+      <div class="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#111218]/90 px-4 text-xs">
+        <button onclick="closeModal('modal-mask')" class="flex h-8 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 text-zinc-300 transition hover:bg-white/[0.08] hover:text-white">← 返回画布</button>
+        <div class="studio-glass flex h-8 items-center gap-0.5 rounded-full p-0.5 text-[11.5px]">
+          <button id="m-btn-local" onclick="setMaskSemantic('local')" class="h-7 cursor-pointer rounded-full bg-white/[0.16] px-3 font-semibold text-zinc-50">局部重绘</button>
+          <button id="m-btn-prio" onclick="setMaskSemantic('priority')" class="h-7 cursor-pointer rounded-full px-3 text-zinc-400 hover:text-zinc-100">重点纠错</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="document.getElementById('mask-layers-drawer').classList.toggle('hidden')" class="flex h-8 cursor-pointer items-center gap-1.5 rounded-[9px] border border-white/[0.09] bg-white/[0.04] px-2.5 text-zinc-200 hover:bg-white/[0.09]">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>
+            <span>拆层图层</span>
+          </button>
+          <button onclick="commitMaskModal()" class="h-8 cursor-pointer rounded-[9px] px-3.5 font-bold text-[#0c1204]" style="background: var(--b-lime);">保存蒙版回画布</button>
+        </div>
+      </div>
+
+      <div class="canvas-dots relative flex flex-1 items-center justify-center p-6">
+        <!-- Left Vertical Tool Rail (Matches real ImageAnnotationEditor: Brush / Smart Select / Lasso / Shape / Text / Erase / Clear) -->
+        <aside class="studio-menu fixed left-4 top-1/2 z-40 flex -translate-y-1/2 flex-col gap-1 p-1.5">
+          <button onclick="setFlowTool('paint', this)" data-tip="画笔涂抹 (B)" class="rail-tip flow-tool-btn fb-btn fb-icon bg-white/[0.12] text-white"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+          <button onclick="setFlowTool('wand', this)" data-tip="魔棒智能选区 (W)" class="rail-tip flow-tool-btn fb-btn fb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m15 4-1 1 5 5 1-1a2.83 2.83 0 0 0-4-4Z"/><path d="m13 6-8.5 8.5a2.12 2.12 0 0 0 3 3L16 9"/><path d="M5 4v2M4 5h2M20 14v2M19 15h2"/></svg></button>
+          <button onclick="setFlowTool('lasso', this)" data-tip="套索圈选 (L)" class="rail-tip flow-tool-btn fb-btn fb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1"/></svg></button>
+          <button onclick="setFlowTool('shape', this)" data-tip="矩形/箭头标注" class="rail-tip flow-tool-btn fb-btn fb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect width="16" height="16" x="4" y="4" rx="2"/></svg></button>
+          <button onclick="setFlowTool('text', this)" data-tip="文字批注 (T)" class="rail-tip flow-tool-btn fb-btn fb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg></button>
+          <div class="my-0.5 h-px bg-white/[0.08]"></div>
+          <button onclick="setFlowTool('erase', this)" data-tip="橡皮擦 (E)" class="rail-tip flow-tool-btn fb-btn fb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/></svg></button>
+          <button onclick="clearMaskStrokes()" data-tip="清空选区" class="rail-tip fb-btn fb-icon fb-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg></button>
+        </aside>
+
+        <canvas id="mask-canvas" width="420" height="525" class="block cursor-crosshair rounded-[16px] border border-white/[0.12] shadow-2xl"></canvas>
+
+        <!-- Collapsible Extracted Layers Panel (Hidden by default, opens from top-right '拆层图层') -->
+        <aside id="mask-layers-drawer" class="studio-menu hidden fixed right-4 top-16 z-40 w-[236px] p-3 text-xs space-y-2">
+          <div class="flex items-center justify-between"><span class="font-semibold text-zinc-100">智能拆层 (Extract)</span><button onclick="document.getElementById('mask-layers-drawer').classList.add('hidden')" class="cursor-pointer text-zinc-400 hover:text-white">✕</button></div>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between rounded-[7px] bg-white/[0.05] px-2.5 py-2"><span>前景产品主体 (PNG)</span><span class="text-zinc-200">显示</span></div>
+            <div class="flex items-center justify-between rounded-[7px] bg-white/[0.03] px-2.5 py-2"><span>干净雪地背景 (补全)</span><span class="text-zinc-400">显示</span></div>
+          </div>
+          <button onclick="flashToast('已执行主体拆层并回传画布')" class="w-full cursor-pointer rounded-[8px] bg-white/[0.1] py-1.5 font-medium text-zinc-100 hover:bg-white/[0.16]">一键拆层出图</button>
+        </aside>
+
+        <!-- Bottom Compact Brush + Optional Direct-Edit Bar -->
+        <div class="studio-glass absolute bottom-5 left-1/2 flex h-11 w-[min(660px,92vw)] -translate-x-1/2 items-center gap-2 rounded-full px-3 text-xs">
+          <span class="text-[11px] text-zinc-400">画笔</span>
+          <input id="mask-brush-r" type="range" min="10" max="44" value="22" class="w-20 accent-zinc-200" />
+          <span id="mask-area-pct" class="font-mono text-[11px] tabular-nums text-zinc-400">2.9%</span>
+          <span class="h-4 w-px bg-white/[0.1]"></span>
+          <input id="mask-direct-prompt" type="text" placeholder="可选：直接输入局部修改词直出（留空则点右上角仅存蒙版回画布）" class="min-w-0 flex-1 bg-transparent text-[11.5px] text-zinc-100 placeholder:text-zinc-500 outline-none" />
+          <button onclick="closeModal('modal-mask'); flashToast('已按当前选区发起编辑器直出局部重绘（模拟）')" class="h-7 shrink-0 cursor-pointer rounded-full bg-white/[0.12] px-3 text-[11.5px] font-medium text-zinc-100 hover:bg-white/[0.2]">直出生成</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: PRO IMAGE VIEWER & COMPARISON LIGHTBOX (Lightroom × Magnific × Krea × Eagle pattern) -->
+    <div id="modal-lightbox" onclick="closeModal('modal-lightbox')" class="hidden fixed inset-0 z-50 flex flex-col bg-[#0b0c10]/96 backdrop-blur-2xl select-none">
+      <!-- Top Minimal 48px Header -->
+      <header onclick="event.stopPropagation()" class="flex h-12 shrink-0 items-center justify-between px-4 text-xs">
+        <div class="flex items-center gap-2.5">
+          <span class="font-medium text-zinc-100">滑雪_LOVE66</span>
+          <span id="lb-dim-label" class="font-mono text-[11px] tabular-nums text-zinc-500">3634 × 4544</span>
+          <span class="h-3.5 w-px bg-white/[0.1]"></span>
+          <!-- Multi-Version Pager (← v3 / 3 →) -->
+          <div class="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-1 py-0.5 text-[11px]">
+            <button onclick="stepLightboxVersion(-1)" class="grid h-5 w-5 cursor-pointer place-items-center rounded-full text-zinc-400 transition hover:bg-white/[0.1] hover:text-white" title="上一版本 (←)">‹</button>
+            <span id="lb-ver-label" class="px-1 font-mono text-[10.5px] tabular-nums text-zinc-200">v3/3 · 4K 终版</span>
+            <button onclick="stepLightboxVersion(1)" class="grid h-5 w-5 cursor-pointer place-items-center rounded-full text-zinc-400 transition hover:bg-white/[0.1] hover:text-white" title="下一版本 (→)">›</button>
+          </div>
+        </div>
+
+        <!-- Center 3-Mode View Switcher: Single / Split Curtain / Side-by-Side Synced -->
+        <div class="studio-glass flex h-8 items-center gap-0.5 rounded-full p-0.5 text-[11.5px]">
+          <button id="lb-mode-single" onclick="setLightboxMode('single')" class="flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.14] px-3 font-medium text-zinc-50 transition">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+            <span>单图</span>
+          </button>
+          <button id="lb-mode-split" onclick="setLightboxMode('split')" class="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-zinc-400 transition hover:text-zinc-100">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="18" height="18" x="3" y="3" rx="2"/><line x1="12" x2="12" y1="3" y2="21"/></svg>
+            <span>卷帘</span>
+          </button>
+          <button id="lb-mode-side" onclick="setLightboxMode('side')" class="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-zinc-400 transition hover:text-zinc-100">
+            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="8" height="16" x="3" y="4" rx="1.5"/><rect width="8" height="16" x="13" y="4" rx="1.5"/></svg>
+            <span>并排</span>
+          </button>
+        </div>
+
+        <button onclick="closeModal('modal-lightbox')" aria-label="关闭" class="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-400 transition hover:bg-white/[0.1] hover:text-white">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <!-- Main Full-Focus Inspection Viewport (Supports Wheel Zoom, Curtain Drag, Synced Side-by-Side) -->
+      <div id="lightbox-stage" onclick="event.stopPropagation()" onwheel="handleLightboxWheel(event)" class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-8 pb-20 pt-2"></div>
+
+      <!-- Bottom Compact 40px Pro Control Pill (Zoom + Peek Icon + Local Mask — Zero tutorial sentences!) -->
+      <div onclick="event.stopPropagation()" class="studio-glass fixed bottom-5 left-1/2 z-50 flex h-10 -translate-x-1/2 items-center gap-1 rounded-full px-2 text-xs text-zinc-200">
+        <button onclick="stepLightboxZoom(-0.25)" data-tip="缩小" class="dock-tip grid h-7 w-7 cursor-pointer place-items-center rounded-full text-zinc-300 hover:bg-white/[0.1] hover:text-white">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" x2="19" y1="12" y2="12"/></svg>
+        </button>
+        <button id="lb-zoom-readout" onclick="cycleLightboxZoomPreset()" data-tip="切换 适应 / 100% / 200%" class="dock-tip h-7 min-w-[54px] cursor-pointer rounded-full px-2 font-mono text-[11.5px] tabular-nums text-zinc-100 hover:bg-white/[0.1]">适应</button>
+        <button onclick="stepLightboxZoom(0.25)" data-tip="放大" class="dock-tip grid h-7 w-7 cursor-pointer place-items-center rounded-full text-zinc-300 hover:bg-white/[0.1] hover:text-white">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" x2="12" y1="5" y2="19"/><line x1="5" x2="19" y1="12" y2="12"/></svg>
+        </button>
+        <span class="mx-1 h-4 w-px bg-white/[0.1]"></span>
+        <button
+          onpointerdown="setLightboxPeek(true)"
+          onpointerup="setLightboxPeek(false)"
+          onpointerleave="setLightboxPeek(false)"
+          data-tip="按住瞬看原图 (Space)"
+          class="dock-tip grid h-7 w-7 cursor-pointer place-items-center rounded-full text-zinc-300 hover:bg-white/[0.1] hover:text-white"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <span class="mx-1 h-4 w-px bg-white/[0.1]"></span>
+        <button onclick="closeModal('modal-lightbox'); promoteOutputToNextRoundMask()" class="flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.12] px-3 text-[11.5px] font-medium text-zinc-100 transition hover:bg-white/[0.2]">
+          <svg class="h-3.5 w-3.5 text-zinc-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <span>局部蒙版</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL 4: FLOATING PROMPT EDITOR -->
+    <div id="modal-prompt" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+      <div class="studio-card w-[540px] max-w-full p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between border-b border-white/[0.08] pb-2.5">
+          <span class="font-semibold text-zinc-100">提示词编辑</span>
+          <button onclick="closeModal('modal-prompt')" class="cursor-pointer text-zinc-400 hover:text-zinc-100">✕</button>
+        </div>
+        <textarea id="prompt-edit-area" rows="6" class="w-full rounded-2xl border border-white/[0.09] bg-black/40 p-3 text-xs leading-relaxed text-zinc-100 outline-none focus:border-white/30"></textarea>
+        <div class="flex justify-end">
+          <button onclick="savePromptModal()" class="cursor-pointer rounded-xl px-4 py-1.5 font-bold text-[#0c1204]" style="background: var(--b-lime);">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 5: 4K LOCAL CROP REVIEW MODAL (Matches real LocalCropReviewModal — unified with Darkroom Lightbox!) -->
+    <div id="modal-crop-review" onclick="closeModal('modal-crop-review')" class="hidden fixed inset-0 z-50 flex flex-col bg-[#0b0c10]/96 backdrop-blur-2xl select-none">
+      <header onclick="event.stopPropagation()" class="flex h-12 shrink-0 items-center justify-between px-4 text-xs">
+        <div class="flex items-center gap-2.5">
+          <span class="font-medium text-zinc-100">4K 局部精修审核</span>
+          <span class="rounded-md bg-white/[0.08] px-2 py-0.5 font-mono text-[11px] text-zinc-300">区域 1 / 2 · 手部与标签</span>
+        </div>
+        <div class="studio-glass flex h-8 items-center gap-0.5 rounded-full p-0.5 text-[11.5px]">
+          <button id="cr-tab-split" onclick="setCropReviewView('split')" class="h-7 cursor-pointer rounded-full bg-white/[0.15] px-3 font-medium text-zinc-50">卷帘</button>
+          <button id="cr-tab-blended" onclick="setCropReviewView('blended')" class="h-7 cursor-pointer rounded-full px-3 text-zinc-400 hover:text-zinc-100">融合</button>
+          <button id="cr-tab-patch" onclick="setCropReviewView('patch')" class="h-7 cursor-pointer rounded-full px-3 text-zinc-400 hover:text-zinc-100">原块</button>
+          <button id="cr-tab-before" onclick="setCropReviewView('before')" class="h-7 cursor-pointer rounded-full px-3 text-zinc-400 hover:text-zinc-100">原图</button>
+        </div>
+        <button onclick="closeModal('modal-crop-review')" class="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-zinc-400 hover:bg-white/[0.1] hover:text-white">✕</button>
+      </header>
+      <div onclick="event.stopPropagation()" class="flex flex-1 items-center justify-center px-8 pb-20 pt-2">
+        <div class="relative h-[min(70vh,560px)] aspect-[4/5] overflow-hidden rounded-[14px] border border-white/[0.1] shadow-2xl">
+          <div id="cr-after-layer" class="absolute inset-0 flex items-center justify-center" style="background: linear-gradient(135deg, #075985 0%, #1e293b 55%, #9a3412 100%);">
+            <div class="h-44 w-16 rounded-t-md rounded-b-xl bg-gradient-to-b from-zinc-100 via-rose-500 to-amber-400 shadow-[0_0_40px_rgba(251,146,60,0.5)]"></div>
+          </div>
+          <div id="cr-before-layer" class="absolute inset-0 flex items-center justify-center" style="clip-path: inset(0 50% 0 0); background: linear-gradient(135deg, #0c4a6e 0%, #1e293b 55%, #7c2d12 100%);">
+            <div class="h-44 w-16 rounded-t-md rounded-b-xl bg-gradient-to-b from-zinc-400 via-zinc-600 to-zinc-700 opacity-85"></div>
+          </div>
+          <div id="cr-divider" class="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-white/85">
+            <div class="absolute left-1/2 top-1/2 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-[#14151a]/90 text-[11px] text-white shadow-xl">↔</div>
+          </div>
+          <input id="cr-slider" type="range" min="2" max="98" value="50" oninput="document.getElementById('cr-before-layer').style.clipPath=`inset(0 ${100-this.value}% 0 0)`; document.getElementById('cr-divider').style.left=this.value+'%';" class="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
+        </div>
+      </div>
+      <!-- Bottom Pro Review Control Pill: Offset X/Y + Outer Color Match + Rerun / Confirm -->
+      <div onclick="event.stopPropagation()" class="studio-glass fixed bottom-5 left-1/2 z-50 flex h-11 -translate-x-1/2 items-center gap-2 rounded-full px-3 text-xs text-zinc-200">
+        <span class="text-[11px] text-zinc-400">微调</span>
+        <button onclick="flashToast('已微调偏移 X -1px')" class="h-7 cursor-pointer rounded-full bg-white/[0.06] px-2 font-mono text-[11px] hover:bg-white/[0.12]">←</button>
+        <button onclick="flashToast('已微调偏移 X +1px')" class="h-7 cursor-pointer rounded-full bg-white/[0.06] px-2 font-mono text-[11px] hover:bg-white/[0.12]">→</button>
+        <span class="h-4 w-px bg-white/[0.1]"></span>
+        <label class="flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-300"><input type="checkbox" checked class="accent-zinc-200" />外圈色温匹配</label>
+        <span class="h-4 w-px bg-white/[0.1]"></span>
+        <button onclick="flashToast('已重跑当前局部选区')" class="h-7 cursor-pointer rounded-full px-2.5 text-zinc-300 hover:bg-white/[0.08]">重跑</button>
+        <button onclick="closeModal('modal-crop-review'); flashToast('已锁定区域 1，写入 4K 成品')" class="h-7 cursor-pointer rounded-full px-3.5 font-bold text-[#0c1204]" style="background: var(--b-lime);">确认锁定</button>
+      </div>
+    </div>
+
+    <!-- GLOBAL TOAST -->
+    <div id="global-toast" class="pointer-events-none hidden fixed left-1/2 top-[66px] z-[60] -translate-x-1/2 rounded-full border border-white/[0.14] bg-zinc-900/95 px-4 py-1.5 text-xs font-medium text-zinc-100 shadow-2xl backdrop-blur"></div>
+  </div>
+
+  <script>
+    const state = {
+      workspaceMode: 'image',
+      zenMode: false,
+      bgIndex: 0,
+      zooms: [68, 85, 100, 120],
+      zoomIdx: 2,
+      tool: 'select',
+      activeTabId: 'tab-1',
+      holdingCompareId: null,
+      catalogTab: 'composite',
+      contextPoint: { x: 460, y: 200 },
+      portConnectSourceId: null,
+      tabs: [
+        {
+          id: 'tab-1',
+          name: '画布 1',
+          file: '滑雪_LOVE66.aicanvas',
+          title: '滑雪_LOVE66',
+          dirty: false,
+          upstreamStale: false,
+          hasMask: true,
+          maskMode: 'local',
+          promptStrategy: '纯净直传',
+          resolution: '4K',
+          aspect: '4:5',
+          imageCount: '1',
+          model: 'gemini-3-pro-image',
+          running: false,
+          progress: 0,
+          promptText: '以 @Image 001 单板滑雪底图为基础，将手部持握替换为 @Image 002 真产品（30ml 口红级体量），保持四层雪地自然物理光影与乳白磨砂竖纹盖。',
+          selectedIds: new Set(['n-out']),
+          nodes: [
+            { id: 'n-base', kind: 'image', role: '场景底图', badge: '@图1', x: 88, y: 112, w: 204 },
+            { id: 'n-prod', kind: 'product', role: '真产品', badge: '@图2', x: 88, y: 372, w: 204 },
+            { id: 'n-prompt', kind: 'prompt', role: '提示词', badge: '纯净直传', x: 344, y: 202, w: 224 },
+            { id: 'n-gen', kind: 'gen', role: '产品替换融合', x: 618, y: 112, w: 296 },
+            { id: 'n-out', kind: 'output', role: '成品', badge: '@图3', x: 966, y: 118, w: 236 }
+          ],
+          edges: [
+            { id: 'e-base', from: 'n-base', to: 'n-gen', slot: 'base' },
+            { id: 'e-prod', from: 'n-prod', to: 'n-gen', slot: 'product' },
+            { id: 'e-prompt', from: 'n-prompt', to: 'n-gen', slot: 'prompt' },
+            { id: 'e-out', from: 'n-gen', to: 'n-out', slot: 'output' }
+          ],
+          hasOutput: true
+        },
+        {
+          id: 'tab-2',
+          name: '画布 2',
+          file: '未保存（新文件）',
+          title: '工作流文件',
+          dirty: false,
+          upstreamStale: false,
+          hasMask: false,
+          maskMode: 'local',
+          promptStrategy: '保留场景',
+          resolution: '1K',
+          aspect: '4:5',
+          imageCount: '1',
+          model: 'gemini-3-pro-image',
+          running: false,
+          progress: 0,
+          promptText: '',
+          selectedIds: new Set(),
+          nodes: [],
+          edges: [],
+          hasOutput: false
+        }
+      ],
+      historyPast: [],
+      historyFuture: []
+    };
+
+    const getTab = () => state.tabs.find((t) => t.id === state.activeTabId);
+
+    window.toggleZenMode = (force) => {
+      state.zenMode = typeof force === 'boolean' ? force : !state.zenMode;
+      document.getElementById('app').classList.toggle('zen-mode', state.zenMode);
+      const pill = document.getElementById('zen-exit-pill');
+      pill.classList.toggle('hidden', !state.zenMode);
+      pill.classList.toggle('flex', state.zenMode);
+      if (state.zenMode) { closePopovers(); closeAllDrawers(); closeStudioSelects(); }
+    };
+
+    let toastTimer = null;
+    window.flashToast = (msg) => {
+      const el = document.getElementById('global-toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2300);
+    };
+
+    window.closePopovers = () => {
+      ['pop-project', 'pop-queue', 'pop-view-menu', 'context-menu', 'pop-port-connect'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+    };
+    window.togglePopover = (id) => {
+      const el = document.getElementById(id);
+      const show = el.classList.contains('hidden');
+      closePopovers();
+      if (show) el.classList.remove('hidden');
+    };
+    window.closeAllDrawers = () => {
+      ['drawer-media', 'drawer-prompts', 'drawer-layers', 'drawer-backdrop'].forEach((id) => document.getElementById(id).classList.add('hidden'));
+    };
+    window.openDrawer = (id) => {
+      closePopovers();
+      closeAllDrawers();
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'drawer-layers') renderLayersList();
+    };
+    window.openModal = (id) => {
+      closePopovers();
+      closeAllDrawers();
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'modal-mask') drawMaskCanvas();
+    };
+    window.closeModal = (id) => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); };
+
+    window.switchMediaTab = (tab) => {
+      document.getElementById('mpane-history').classList.toggle('hidden', tab !== 'history');
+      document.getElementById('mpane-brand').classList.toggle('hidden', tab !== 'brand');
+      document.getElementById('mtab-history').className = tab === 'history' ? 'cursor-pointer rounded-full bg-white/[0.14] px-3 py-1 font-semibold text-zinc-50' : 'cursor-pointer rounded-full px-3 py-1 text-zinc-400 hover:text-zinc-100';
+      document.getElementById('mtab-brand').className = tab === 'brand' ? 'cursor-pointer rounded-full bg-white/[0.14] px-3 py-1 font-semibold text-zinc-50' : 'cursor-pointer rounded-full px-3 py-1 text-zinc-400 hover:text-zinc-100';
+    };
+
+    window.toggleAiSidebar = (show) => {
+      closePopovers();
+      document.getElementById('drawer-ai-chat').classList.toggle('hidden', !show);
+      document.getElementById('ai-launcher-wrap').classList.toggle('hidden', show);
+      if (show) setTimeout(() => document.getElementById('ai-chat-input').focus(), 60);
+    };
+
+    window.switchWorkspaceMode = (mode) => {
+      state.workspaceMode = mode;
+      closePopovers();
+      closeStudioSelects();
+      document.getElementById('workspace-image').classList.toggle('hidden', mode !== 'image');
+      document.getElementById('workspace-video').classList.toggle('hidden', mode !== 'video');
+      document.getElementById('mode-btn-image').className = mode === 'image' ? 'h-8 cursor-pointer rounded-full bg-white/[0.13] px-4 font-semibold text-zinc-50 shadow-sm transition' : 'h-8 cursor-pointer rounded-full px-4 font-medium text-zinc-400 transition hover:text-zinc-100';
+      document.getElementById('mode-btn-video').className = mode === 'video' ? 'h-8 cursor-pointer rounded-full bg-white/[0.13] px-4 font-semibold text-zinc-50 shadow-sm transition' : 'h-8 cursor-pointer rounded-full px-4 font-medium text-zinc-400 transition hover:text-zinc-100';
+      if (mode === 'video') renderVideoStudio();
+    };
+
+    // Custom Studio Select Popover Helper (Zero ugly native OS <select> menus!)
+    window.closeStudioSelects = () => {
+      document.querySelectorAll('[data-studio-select-menu]').forEach((el) => el.classList.add('hidden'));
+      const aiPop = document.getElementById('ai-model-pop');
+      if (aiPop) aiPop.classList.add('hidden');
+    };
+    window.toggleStudioSelect = (id, e) => {
+      if (e) e.stopPropagation();
+      const el = document.getElementById(id);
+      if (!el) return;
+      const show = el.classList.contains('hidden');
+      closeStudioSelects();
+      if (show) el.classList.remove('hidden');
+    };
+    window.pickAiChatModel = (label, e) => {
+      if (e) e.stopPropagation();
+      document.getElementById('ai-model-label').textContent = label;
+      closeStudioSelects();
+    };
+    document.addEventListener('click', () => closeStudioSelects());
+
+    function pushHistory() {
+      const tab = getTab();
+      state.historyPast.push(JSON.stringify({ nodes: tab.nodes, edges: tab.edges, hasOutput: tab.hasOutput, hasMask: tab.hasMask, promptText: tab.promptText, upstreamStale: tab.upstreamStale }));
+      if (state.historyPast.length > 20) state.historyPast.shift();
+      state.historyFuture = [];
+      tab.dirty = true;
+    }
+    window.doUndo = () => {
+      if (!state.historyPast.length) return;
+      const tab = getTab();
+      state.historyFuture.push(JSON.stringify({ nodes: tab.nodes, edges: tab.edges, hasOutput: tab.hasOutput, hasMask: tab.hasMask, promptText: tab.promptText, upstreamStale: tab.upstreamStale }));
+      Object.assign(tab, JSON.parse(state.historyPast.pop()));
+      tab.selectedIds.clear();
+      renderAll();
+      flashToast('已撤销');
+    };
+
+    window.switchTab = (id) => {
+      closePopovers();
+      state.activeTabId = id;
+      state.historyPast = [];
+      state.historyFuture = [];
+      renderAll();
+    };
+    window.createCanvasTab = () => {
+      const n = state.tabs.length + 1;
+      const id = 'tab-' + Date.now();
+      state.tabs.push({
+        id, name: '画布 ' + n, file: '未保存（新文件）', title: '工作流文件',
+        dirty: false, upstreamStale: false, hasMask: false, maskMode: 'local', promptStrategy: '保留场景', resolution: '1K', aspect: '4:5', imageCount: '1', model: 'gemini-3-pro-image',
+        running: false, progress: 0, promptText: '', selectedIds: new Set(), nodes: [], edges: [], hasOutput: false
+      });
+      switchTab(id);
+    };
+
+    window.actionProject = (act) => {
+      closePopovers();
+      const tab = getTab();
+      if (act === 'save') {
+        if (tab.file.startsWith('未保存')) tab.file = tab.title + '.aicanvas';
+        tab.dirty = false;
+        renderAll();
+        flashToast('已保存 ' + tab.file);
+      } else if (act === 'saveas') {
+        tab.file = tab.title + '_副本.aicanvas';
+        tab.dirty = false;
+        renderAll();
+        flashToast('已另存为 ' + tab.file);
+      } else if (act === 'new') {
+        pushHistory();
+        tab.nodes = []; tab.edges = []; tab.hasOutput = false; tab.upstreamStale = false; tab.file = '未保存（新文件）'; tab.title = '工作流文件';
+        renderAll();
+      } else {
+        loadPresetWorkflow(act === 'recent2' ? 'relight' : 'replace');
+      }
+    };
+
+    window.loadPresetWorkflow = (type) => {
+      closePopovers();
+      const tab = getTab();
+      pushHistory();
+      tab.upstreamStale = false;
+      if (type === 'replace') {
+        tab.title = '滑雪_LOVE66'; tab.hasMask = true; tab.hasOutput = false; tab.promptStrategy = '纯净直传';
+        tab.promptText = '以 @Image 001 单板滑雪底图为基础，将手部持握替换为 @Image 002 真产品（30ml 口红级体量），保持四层雪地自然物理光影与乳白磨砂竖纹盖。';
+        tab.nodes = [
+          { id: 'n-base', kind: 'image', role: '场景底图', badge: '@图1', x: 88, y: 112, w: 204 },
+          { id: 'n-prod', kind: 'product', role: '真产品', badge: '@图2', x: 88, y: 372, w: 204 },
+          { id: 'n-prompt', kind: 'prompt', role: '提示词', badge: '纯净直传', x: 344, y: 202, w: 224 },
+          { id: 'n-gen', kind: 'gen', role: '产品替换融合', x: 618, y: 112, w: 296 }
+        ];
+        tab.edges = [
+          { id: 'e-base', from: 'n-base', to: 'n-gen', slot: 'base' },
+          { id: 'e-prod', from: 'n-prod', to: 'n-gen', slot: 'product' },
+          { id: 'e-prompt', from: 'n-prompt', to: 'n-gen', slot: 'prompt' }
+        ];
+      } else if (type === 'handheld') {
+        tab.title = '模特手持_XLIM'; tab.hasMask = false; tab.hasOutput = false; tab.promptStrategy = '手势重构';
+        tab.promptText = '保留模特姿势与街头日落逆光，手势重构为轻捏 OXVA XLIM 机身，指尖紧实 AO 阴影与机身金属扫光自然融合。';
+        tab.nodes = [
+          { id: 'n-base', kind: 'image', role: '模特参考', badge: '@图1', x: 88, y: 112, w: 204 },
+          { id: 'n-prod', kind: 'product', role: '真产品', badge: '@图2', x: 88, y: 372, w: 204 },
+          { id: 'n-prompt', kind: 'prompt', role: '提示词', badge: '手势重构', x: 344, y: 202, w: 224 },
+          { id: 'n-gen', kind: 'gen', role: '模特手持换品', x: 618, y: 112, w: 296 }
+        ];
+        tab.edges = [
+          { id: 'e-base', from: 'n-base', to: 'n-gen', slot: 'base' },
+          { id: 'e-prod', from: 'n-prod', to: 'n-gen', slot: 'product' },
+          { id: 'e-prompt', from: 'n-prompt', to: 'n-gen', slot: 'prompt' }
+        ];
+      } else {
+        tab.title = 'XLIM_重塑光影'; tab.hasMask = false; tab.hasOutput = false; tab.promptStrategy = '仅修光影';
+        tab.promptText = '锁定产品机身几何与倒角，左上方 30° 窄条形柔光箱纵向金属扫光，右后冷中性微轮廓光勾边。';
+        tab.nodes = [
+          { id: 'n-base', kind: 'image', role: '待修底图', badge: '@图1', x: 116, y: 158, w: 212 },
+          { id: 'n-prompt', kind: 'prompt', role: '打光说明', badge: '仅修光影', x: 376, y: 196, w: 224 },
+          { id: 'n-gen', kind: 'gen', role: '单图重塑光影', x: 650, y: 112, w: 296 }
+        ];
+        tab.edges = [
+          { id: 'e-base', from: 'n-base', to: 'n-gen', slot: 'base' },
+          { id: 'e-prompt', from: 'n-prompt', to: 'n-gen', slot: 'prompt' }
+        ];
+      }
+      renderAll();
+    };
+
+    window.spawnQuickNode = (kind, customName) => {
+      closePopovers();
+      const tab = getTab();
+      pushHistory();
+      const idx = tab.nodes.length + 1;
+      tab.nodes.push({
+        id: 'n-custom-' + Date.now(),
+        kind: kind === 'prompt' ? 'prompt' : 'image',
+        role: customName || (kind === 'prompt' ? '提示词' : '图片素材'),
+        badge: kind === 'prompt' ? '新建' : '@图' + idx,
+        x: 150 + (idx % 4) * 52,
+        y: 130 + (idx % 3) * 52,
+        w: 204
+      });
+      renderAll();
+    };
+
+    // Real generation node parameter controls (Model / Resolution / Aspect / Count / Prompt Strategy / Mask Semantic)
+    window.setGenModel = (val, e) => { if (e) e.stopPropagation(); getTab().model = val; renderAll(); };
+    window.setGenRes = (res, e) => { e.stopPropagation(); getTab().resolution = res; renderAll(); };
+    window.setGenAspect = (val, e) => { if (e) e.stopPropagation(); getTab().aspect = val; renderAll(); };
+    window.setGenCount = (cnt, e) => { e.stopPropagation(); getTab().imageCount = cnt; renderAll(); };
+    window.setGenStrategy = (strat, e) => { e.stopPropagation(); getTab().promptStrategy = strat; renderAll(); };
+    window.setGenMaskMode = (mode, e) => { e.stopPropagation(); getTab().maskMode = mode; renderAll(); };
+
+    // Precision Figma UI3 × Linear × Raycast × Weavy context menu items (14px monochrome stroke icons, unified 30px rows)
+    const CTX_ICONS = {
+      image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+      prompt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg>',
+      layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>',
+      hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>',
+      sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+      crop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>',
+      spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/></svg>',
+      cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>',
+      video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>'
+    };
+    const CTX_BASE_NODES = [
+      { role: '图片素材', label: '图片', kind: 'image', icon: 'image', hint: 'I' },
+      { role: '提示词', label: '提示词', kind: 'prompt', icon: 'prompt', hint: 'T' }
+    ];
+    const CTX_PRIMARY_NODES = [
+      { role: '产品替换融合', label: '产品替换融合', kind: 'gen', icon: 'layers', hint: '' },
+      { role: '模特手持换品', label: '模特手持换品', kind: 'gen', icon: 'hand', hint: '' },
+      { role: '单图重塑光影', label: '单图重塑光影', kind: 'gen', icon: 'sun', hint: '' },
+      { role: '局部框选精修', label: '局部框选精修', kind: 'gen', icon: 'crop', hint: '' },
+      { role: '高清超分', label: '高清超分', kind: 'gen', icon: 'spark', hint: '' }
+    ];
+    const CTX_MORE_NODES = [
+      { role: '彩模重渲', label: '彩模重渲', kind: 'gen', icon: 'cube' },
+      { role: 'CMF 纹理设计', label: 'CMF 纹理设计', kind: 'gen', icon: 'cube' },
+      { role: '多口味系列裂变', label: '多口味系列裂变', kind: 'gen', icon: 'layers' },
+      { role: '参考发散分析', label: '参考发散分析', kind: 'gen', icon: 'spark' },
+      { role: '智能扩图', label: '智能扩图', kind: 'gen', icon: 'crop' },
+      { role: '位图转矢量', label: '位图转矢量', kind: 'gen', icon: 'spark' },
+      { role: 'Seedance 2.0 视频', label: 'Seedance 2.0 视频', kind: 'gen', icon: 'video' },
+      { role: '参考视频', label: '参考视频', kind: 'image', icon: 'video' }
+    ];
+
+    let ctxFilteredList = [];
+    let ctxActiveIdx = 0;
+
+    function renderMenuItem(item, active = false) {
+      return `<button onclick="spawnNodeAtCursor('${item.kind}', '${item.role}'); hideContextMenu()" class="studio-menu-item justify-between ${active ? 'is-active' : ''}">
+        <span class="flex items-center gap-[9px] truncate">${CTX_ICONS[item.icon] || CTX_ICONS.spark}<span class="truncate">${item.label}</span></span>
+        ${item.hint ? `<span class="font-mono text-[11px] text-zinc-500">${item.hint}</span>` : ''}
+      </button>`;
+    }
+
+    window.renderRightClickCatalog = (query = '') => {
+      const q = (query || '').trim().toLowerCase();
+      const mainEl = document.getElementById('ctx-main-list');
+      const moreWrap = document.getElementById('ctx-more-wrap');
+      const subEl = document.getElementById('ctx-more-submenu');
+      const footerWrap = document.getElementById('ctx-footer-wrap');
+      if (!mainEl || !subEl) return;
+
+      if (q) {
+        moreWrap.classList.add('hidden');
+        footerWrap.classList.add('hidden');
+        ctxFilteredList = [...CTX_BASE_NODES, ...CTX_PRIMARY_NODES, ...CTX_MORE_NODES].filter(
+          (n) => n.label.toLowerCase().includes(q) || n.role.toLowerCase().includes(q)
+        );
+        ctxActiveIdx = Math.min(ctxActiveIdx, Math.max(0, ctxFilteredList.length - 1));
+        mainEl.innerHTML = ctxFilteredList.length
+          ? ctxFilteredList.map((item, i) => renderMenuItem(item, i === ctxActiveIdx)).join('')
+          : '<div class="px-2.5 py-3 text-center text-[11.5px] text-zinc-500">无匹配节点</div>';
+        return;
+      }
+
+      ctxFilteredList = [...CTX_BASE_NODES, ...CTX_PRIMARY_NODES];
+      ctxActiveIdx = 0;
+      moreWrap.classList.remove('hidden');
+      footerWrap.classList.remove('hidden');
+      mainEl.innerHTML =
+        `<div class="px-2.5 pb-1 pt-1 text-[10px] font-medium tracking-[0.04em] text-zinc-500">基础</div>` +
+        CTX_BASE_NODES.map((item) => renderMenuItem(item)).join('') +
+        `<div class="my-1 h-px bg-white/[0.06]"></div>` +
+        `<div class="px-2.5 pb-1 pt-0.5 text-[10px] font-medium tracking-[0.04em] text-zinc-500">生图节点</div>` +
+        CTX_PRIMARY_NODES.map((item) => renderMenuItem(item)).join('');
+      subEl.innerHTML = CTX_MORE_NODES.map((item) => renderMenuItem(item)).join('');
+    };
+
+    window.handleCtxSearchKey = (e) => {
+      if (!ctxFilteredList.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        ctxActiveIdx = (ctxActiveIdx + 1) % ctxFilteredList.length;
+        renderRightClickCatalog(e.target.value);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        ctxActiveIdx = (ctxActiveIdx - 1 + ctxFilteredList.length) % ctxFilteredList.length;
+        renderRightClickCatalog(e.target.value);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const picked = ctxFilteredList[ctxActiveIdx];
+        if (picked) { spawnNodeAtCursor(picked.kind, picked.role); hideContextMenu(); }
+      }
+    };
+
+    window.spawnNodeAtCursor = (kind, roleName) => {
+      const tab = getTab();
+      pushHistory();
+      const idx = tab.nodes.length + 1;
+      const x = Math.max(84, Math.min(window.innerWidth - 330, Math.round(state.contextPoint.x - 110)));
+      const y = Math.max(76, Math.min(window.innerHeight - 280, Math.round(state.contextPoint.y - 40)));
+      const id = 'n-' + kind + '-' + Date.now();
+      tab.nodes.push({
+        id,
+        kind,
+        role: roleName || (kind === 'gen' ? '产品替换融合' : kind === 'prompt' ? '提示词' : '图片素材'),
+        badge: kind === 'prompt' ? '新建' : kind === 'image' ? '@图' + idx : '',
+        x,
+        y,
+        w: kind === 'gen' ? 296 : kind === 'prompt' ? 224 : 204
+      });
+      tab.selectedIds = new Set([id]);
+      renderAll();
+      flashToast('已添加：' + (roleName || kind));
+    };
+
+    window.openRightClickCatalogCentered = (e) => {
+      if (e) e.stopPropagation();
+      closePopovers();
+      state.contextPoint = { x: window.innerWidth / 2, y: window.innerHeight / 2 - 40 };
+      const inp = document.getElementById('ctx-search-input');
+      if (inp) inp.value = '';
+      renderRightClickCatalog('');
+      const menu = document.getElementById('context-menu');
+      menu.style.left = Math.max(16, Math.round((window.innerWidth - 236) / 2)) + 'px';
+      menu.style.top = Math.max(72, Math.round(window.innerHeight - 440)) + 'px';
+      menu.classList.remove('hidden');
+      if (inp) setTimeout(() => inp.focus(), 30);
+    };
+
+    // Quiet, non-overdesigned generation run!
+    let runTimer = null;
+    window.runLiveGen = (e) => {
+      if (e) e.stopPropagation();
+      const tab = getTab();
+      if (tab.running) { stopRunningGen(); return; }
+      tab.running = true;
+      tab.progress = 18;
+      renderAll();
+      clearInterval(runTimer);
+      runTimer = setInterval(() => {
+        tab.progress += 28;
+        if (tab.progress >= 100) {
+          clearInterval(runTimer);
+          tab.running = false;
+          tab.progress = 0;
+          tab.hasOutput = true;
+          tab.upstreamStale = false;
+          if (!tab.nodes.some((n) => n.id === 'n-out')) {
+            tab.nodes.push({ id: 'n-out', kind: 'output', role: '成品', badge: '@图3', x: 966, y: 118, w: 236 });
+          }
+          if (!tab.edges.some((ed) => ed.from === 'n-gen' && ed.to === 'n-out')) {
+            tab.edges.push({ id: 'e-out-' + Date.now(), from: 'n-gen', to: 'n-out', slot: 'output' });
+          }
+          renderAll();
+          return;
+        }
+        renderAll();
+      }, 450);
+    };
+    window.stopRunningGen = () => {
+      clearInterval(runTimer);
+      getTab().running = false;
+      getTab().progress = 0;
+      closePopovers();
+      renderAll();
+    };
+
+    // Unified Pro Lightbox & Comparison Viewer (Single / Split Curtain / Synced Side-by-Side + Wheel Zoom + Multi-Version + Spacebar Peek)
+    const LB_VERSIONS = [
+      { id: 'v1', label: 'v1/3 · 1K 探路', dim: '908 × 1136', bg: 'linear-gradient(135deg, #0e4f6e 0%, #243042 55%, #7c3818 100%)', bottle: 'from-zinc-200 via-rose-400/90 to-amber-300/90 shadow-[0_0_24px_rgba(251,146,60,0.28)]' },
+      { id: 'v2', label: 'v2/3 · 2K 调光', dim: '1816 × 2272', bg: 'linear-gradient(135deg, #09567d 0%, #1e2a3c 55%, #8c3414 100%)', bottle: 'from-zinc-100 via-rose-500/95 to-amber-400 shadow-[0_0_32px_rgba(251,146,60,0.38)]' },
+      { id: 'v3', label: 'v3/3 · 4K 终版', dim: '3634 × 4544', bg: 'linear-gradient(135deg, #075985 0%, #1e293b 55%, #9a3412 100%)', bottle: 'from-zinc-100 via-rose-500 to-amber-400 shadow-[0_0_38px_rgba(251,146,60,0.48)]' }
+    ];
+    const lbState = { mode: 'single', zoom: 1, splitPct: 50, peekOrig: false, versionIdx: 2 };
+
+    window.openLightbox = (initialMode) => {
+      lbState.mode = initialMode === 'split' ? 'split' : initialMode === 'side' ? 'side' : 'single';
+      lbState.zoom = 1;
+      lbState.splitPct = 50;
+      lbState.peekOrig = initialMode === 'before';
+      openModal('modal-lightbox');
+      renderLightbox();
+    };
+    window.stepLightboxVersion = (delta) => {
+      lbState.versionIdx = (lbState.versionIdx + delta + LB_VERSIONS.length) % LB_VERSIONS.length;
+      lbState.peekOrig = false;
+      renderLightbox();
+    };
+    window.setLightboxMode = (m) => { lbState.mode = m; lbState.peekOrig = false; renderLightbox(); };
+    window.setLightboxPeek = (on) => { lbState.peekOrig = on; renderLightbox(); };
+    window.stepLightboxZoom = (delta) => {
+      lbState.zoom = Math.max(0.75, Math.min(3, +(lbState.zoom + delta).toFixed(2)));
+      renderLightbox();
+    };
+    window.cycleLightboxZoomPreset = () => {
+      lbState.zoom = lbState.zoom < 1.4 ? 1.5 : lbState.zoom < 1.9 ? 2 : 1;
+      renderLightbox();
+    };
+    window.handleLightboxWheel = (e) => {
+      e.preventDefault();
+      stepLightboxZoom(e.deltaY < 0 ? 0.2 : -0.2);
+    };
+    window.updateLightboxSplit = (pct) => {
+      lbState.splitPct = Math.max(2, Math.min(98, Number(pct)));
+      const beforeEl = document.getElementById('lb-split-before');
+      const lineEl = document.getElementById('lb-split-line');
+      if (beforeEl) beforeEl.style.clipPath = `inset(0 ${100 - lbState.splitPct}% 0 0)`;
+      if (lineEl) lineEl.style.left = lbState.splitPct + '%';
+    };
+
+    function renderLightbox() {
+      const ver = LB_VERSIONS[lbState.versionIdx] || LB_VERSIONS[2];
+      const verEl = document.getElementById('lb-ver-label');
+      const dimEl = document.getElementById('lb-dim-label');
+      if (verEl) verEl.textContent = ver.label;
+      if (dimEl) dimEl.textContent = ver.dim;
+      ['single', 'split', 'side'].forEach((k) => {
+        const b = document.getElementById('lb-mode-' + k);
+        if (!b) return;
+        b.className = lbState.mode === k
+          ? 'flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.15] px-3 font-medium text-zinc-50 transition'
+          : 'flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-zinc-400 transition hover:text-zinc-100';
+      });
+      const readout = document.getElementById('lb-zoom-readout');
+      if (readout) readout.textContent = lbState.zoom === 1 ? '适应' : Math.round(lbState.zoom * 100) + '%';
+
+      const stage = document.getElementById('lightbox-stage');
+      if (!stage) return;
+      const tf = `transform: scale(${lbState.zoom}); transition: transform 140ms cubic-bezier(0.22,1,0.36,1);`;
+      const renderBeforeVisual = `
+        <div class="relative flex h-full w-full items-center justify-center" style="background: linear-gradient(135deg, #0c4a6e 0%, #1e293b 55%, #7c2d12 100%);">
+          <div class="h-36 w-14 rounded-t-md rounded-b-xl bg-gradient-to-b from-zinc-400 via-zinc-600 to-zinc-700 opacity-85"></div>
+        </div>`;
+      const renderAfterVisual = `
+        <div class="relative flex h-full w-full items-center justify-center" style="background: ${ver.bg};">
+          <div class="h-36 w-14 rounded-t-md rounded-b-xl bg-gradient-to-b ${ver.bottle}"></div>
+        </div>`;
+
+      if (lbState.mode === 'single') {
+        stage.innerHTML = `
+          <div class="relative h-[min(74vh,640px)] aspect-[4/5] overflow-hidden rounded-[14px] border border-white/[0.1] shadow-2xl">
+            <div class="h-full w-full" style="${tf}">${lbState.peekOrig ? renderBeforeVisual : renderAfterVisual}</div>
+            ${lbState.peekOrig ? `<span class="pointer-events-none absolute left-3 top-3 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-medium text-zinc-200 backdrop-blur">原图</span>` : ''}
+          </div>`;
+      } else if (lbState.mode === 'split') {
+        stage.innerHTML = `
+          <div ondblclick="updateLightboxSplit(50)" class="relative h-[min(74vh,640px)] aspect-[4/5] overflow-hidden rounded-[14px] border border-white/[0.1] shadow-2xl">
+            <div class="absolute inset-0" style="${tf}">${renderAfterVisual}</div>
+            <div id="lb-split-before" class="absolute inset-0" style="clip-path: inset(0 ${100 - lbState.splitPct}% 0 0);"><div class="h-full w-full" style="${tf}">${renderBeforeVisual}</div></div>
+            <span class="pointer-events-none absolute left-3 top-3 rounded-md bg-black/65 px-2 py-0.5 text-[10.5px] font-medium text-zinc-200 backdrop-blur">原图</span>
+            <span class="pointer-events-none absolute right-3 top-3 rounded-md bg-black/65 px-2 py-0.5 text-[10.5px] font-medium text-zinc-200 backdrop-blur">成品</span>
+            <div id="lb-split-line" class="pointer-events-none absolute inset-y-0 w-px bg-white/85 shadow-[0_0_10px_rgba(0,0,0,0.9)]" style="left:${lbState.splitPct}%">
+              <div class="absolute left-1/2 top-1/2 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-[#14151a]/90 text-[11px] text-white shadow-xl">↔</div>
+            </div>
+            <input type="range" min="2" max="98" value="${lbState.splitPct}" oninput="updateLightboxSplit(this.value)" class="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
+          </div>`;
+      } else {
+        stage.innerHTML = `
+          <div class="grid h-[min(72vh,600px)] grid-cols-2 gap-4">
+            <div class="relative aspect-[4/5] overflow-hidden rounded-[14px] border border-white/[0.1] shadow-2xl">
+              <div class="h-full w-full" style="${tf}">${renderBeforeVisual}</div>
+              <span class="pointer-events-none absolute left-3 top-3 rounded-md bg-black/65 px-2 py-0.5 text-[10.5px] font-medium text-zinc-200 backdrop-blur">原图</span>
+            </div>
+            <div class="relative aspect-[4/5] overflow-hidden rounded-[14px] border border-white/[0.1] shadow-2xl">
+              <div class="h-full w-full" style="${tf}">${renderAfterVisual}</div>
+              <span class="pointer-events-none absolute left-3 top-3 rounded-md bg-black/65 px-2 py-0.5 text-[10.5px] font-medium text-zinc-200 backdrop-blur">成品</span>
+            </div>
+          </div>`;
+      }
+    }
+
+    // Promote output directly to next-round base + open mask editor!
+    window.promoteOutputToNextRoundMask = (e) => {
+      if (e) e.stopPropagation();
+      flashToast('已将成品设为下轮底图，正在打开蒙版涂抹');
+      openModal('modal-mask');
+    };
+
+    // In-place Hold-to-Compare right on the canvas card (zero modal jump!)
+    window.holdCardCompare = (on, e) => {
+      if (e) e.stopPropagation();
+      state.holdingCompareId = on ? 'n-out' : null;
+      const cardImg = document.getElementById('output-card-surface');
+      const cardBottle = document.getElementById('output-card-bottle');
+      const origTag = document.getElementById('output-orig-pill');
+      if (!cardImg || !cardBottle || !origTag) return;
+      if (on) {
+        cardImg.style.background = 'linear-gradient(135deg, #0c4a6e 0%, #1e293b 55%, #7c2d12 100%)';
+        cardBottle.className = 'h-16 w-6 rounded-t-md rounded-b-lg bg-gradient-to-b from-zinc-400 via-zinc-600 to-zinc-700 opacity-85 transition-all';
+        origTag.classList.remove('hidden');
+      } else {
+        cardImg.style.background = 'linear-gradient(135deg, #075985 0%, #1e293b 55%, #9a3412 100%)';
+        cardBottle.className = 'h-16 w-6 rounded-t-md rounded-b-lg bg-gradient-to-b from-zinc-100 via-rose-500 to-amber-400 shadow-[0_0_20px_rgba(251,146,60,0.45)] transition-all';
+        origTag.classList.add('hidden');
+      }
+    };
+
+    window.selectNode = (id, event) => {
+      event.stopPropagation();
+      const tab = getTab();
+      if (event.shiftKey) {
+        if (tab.selectedIds.has(id)) tab.selectedIds.delete(id);
+        else tab.selectedIds.add(id);
+      } else {
+        tab.selectedIds = new Set([id]);
+      }
+      renderAll();
+    };
+    window.selectAllNodes = () => { getTab().selectedIds = new Set(getTab().nodes.map((n) => n.id)); renderAll(); };
+    window.deleteSelectedNodes = () => {
+      const tab = getTab();
+      if (!tab.selectedIds.size) return;
+      pushHistory();
+      tab.nodes = tab.nodes.filter((n) => !tab.selectedIds.has(n.id));
+      tab.edges = tab.edges.filter((ed) => !tab.selectedIds.has(ed.from) && !tab.selectedIds.has(ed.to));
+      if (tab.selectedIds.has('n-out')) tab.hasOutput = false;
+      tab.selectedIds.clear();
+      renderAll();
+    };
+
+    window.removeCanvasEdge = (edgeId, e) => {
+      if (e) e.stopPropagation();
+      const tab = getTab();
+      pushHistory();
+      tab.edges = tab.edges.filter((ed) => ed.id !== edgeId);
+      renderAll();
+      flashToast('已断开该条连线（⌘Z 可撤销）');
+    };
+
+    window.disconnectSelectedNodeEdges = () => {
+      const tab = getTab();
+      if (!tab.selectedIds.size) return;
+      const before = tab.edges.length;
+      pushHistory();
+      tab.edges = tab.edges.filter((ed) => !tab.selectedIds.has(ed.from) && !tab.selectedIds.has(ed.to));
+      renderAll();
+      flashToast(tab.edges.length < before ? '已断开选中节点的连线（⌘Z 可撤销）' : '该节点当前无连线');
+    };
+
+    // Compatible Downstream Quick-Connect Popover (Mirrors real ReverseAddNodePopover.tsx)
+    window.openPortConnectMenu = (sourceId, e) => {
+      if (e) e.stopPropagation();
+      closePopovers();
+      closeStudioSelects();
+      const tab = getTab();
+      const src = tab.nodes.find((n) => n.id === sourceId);
+      if (!src) return;
+      state.portConnectSourceId = sourceId;
+
+      const COMPAT = {
+        image: [
+          { role: '产品替换融合', label: '产品替换融合', icon: 'layers', slot: 'base' },
+          { role: '模特手持换品', label: '模特手持换品', icon: 'hand', slot: 'base' },
+          { role: '单图重塑光影', label: '单图重塑光影', icon: 'sun', slot: 'base' },
+          { role: '局部框选精修', label: '4K 局部精修', icon: 'crop', slot: 'base' },
+          { role: '高清超分', label: '高清超分', icon: 'spark', slot: 'base' }
+        ],
+        product: [
+          { role: '产品替换融合', label: '产品替换融合', icon: 'layers', slot: 'product' },
+          { role: '模特手持换品', label: '模特手持换品', icon: 'hand', slot: 'product' },
+          { role: 'CMF 纹理设计', label: 'CMF 纹理设计', icon: 'cube', slot: 'product' },
+          { role: '多口味系列裂变', label: '多口味系列裂变', icon: 'layers', slot: 'product' }
+        ],
+        prompt: [
+          { role: '产品替换融合', label: '产品替换融合', icon: 'layers', slot: 'prompt' },
+          { role: '模特手持换品', label: '模特手持换品', icon: 'hand', slot: 'prompt' },
+          { role: '单图重塑光影', label: '单图重塑光影', icon: 'sun', slot: 'prompt' },
+          { role: '参考发散分析', label: '参考发散分析', icon: 'spark', slot: 'prompt' }
+        ],
+        output: [
+          { role: '局部框选精修', label: '4K 局部精修', icon: 'crop', slot: 'base' },
+          { role: '单图重塑光影', label: '单图重塑光影', icon: 'sun', slot: 'base' },
+          { role: '智能扩图', label: '智能扩图', icon: 'crop', slot: 'base' },
+          { role: '高清超分', label: '高清超分', icon: 'spark', slot: 'base' },
+          { role: 'Seedance 2.0 视频', label: '发送到视频棚', icon: 'video', slot: 'base' }
+        ],
+        gen: [
+          { role: '成品', label: '新建成品接收卡', icon: 'image', slot: 'output', kind: 'output' }
+        ]
+      };
+      const items = COMPAT[src.kind] || COMPAT.image;
+      document.getElementById('port-connect-title').textContent = `从「${src.role}」接下游`;
+      document.getElementById('port-connect-list').innerHTML = items.map((it) => `
+        <button onclick="spawnConnectedDownstream('${sourceId}', '${it.kind || 'gen'}', '${it.role}', '${it.slot}')" class="studio-menu-item justify-between">
+          <span class="flex items-center gap-[9px] truncate">${CTX_ICONS[it.icon] || CTX_ICONS.spark}<span class="truncate">${it.label}</span></span>
+          <span class="font-mono text-[10px] text-zinc-500">+ 接入</span>
+        </button>`).join('');
+
+      const pop = document.getElementById('pop-port-connect');
+      const rect = e ? e.currentTarget.getBoundingClientRect() : { right: src.x + src.w, top: src.y + 80 };
+      pop.style.left = Math.max(16, Math.min(window.innerWidth - 252, Math.round(rect.right + 10))) + 'px';
+      pop.style.top = Math.max(66, Math.min(window.innerHeight - 260, Math.round(rect.top - 16))) + 'px';
+      pop.classList.remove('hidden');
+    };
+
+    window.spawnConnectedDownstream = (sourceId, kind, roleName, slot) => {
+      closePopovers();
+      if (roleName === 'Seedance 2.0 视频') { switchWorkspaceMode('video'); flashToast('已将成品送入视频棚'); return; }
+      const tab = getTab();
+      const src = tab.nodes.find((n) => n.id === sourceId);
+      if (!src) return;
+      pushHistory();
+      const nid = 'n-conn-' + Date.now();
+      tab.nodes.push({
+        id: nid,
+        kind,
+        role: roleName,
+        badge: kind === 'output' ? '@图' + (tab.nodes.length + 1) : '',
+        x: Math.min(window.innerWidth - 318, src.x + src.w + 68),
+        y: Math.max(76, Math.min(window.innerHeight - 310, src.y)),
+        w: kind === 'gen' ? 296 : 236
+      });
+      tab.edges.push({ id: 'e-' + Date.now(), from: sourceId, to: nid, slot: slot || 'base' });
+      tab.selectedIds = new Set([nid]);
+      renderAll();
+      flashToast(`已接入下游：${roleName}`);
+    };
+    window.handleCanvasBlankClick = (e) => {
+      if (e.target.id !== 'canvas-stage' && e.target.id !== 'canvas-nodes') return;
+      closePopovers();
+      getTab().selectedIds.clear();
+      renderAll();
+    };
+
+    function renderAll() {
+      const tab = getTab();
+      document.getElementById('project-title-label').textContent = tab.title;
+      document.getElementById('project-dirty-dot').classList.toggle('hidden', !tab.dirty);
+      document.getElementById('tab-file-binding').textContent = tab.file;
+
+      document.getElementById('tabs-strip').innerHTML = state.tabs.map((t) => {
+        const active = t.id === state.activeTabId;
+        return `<button onclick="switchTab('${t.id}')" class="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 transition ${
+          active ? 'bg-white/[0.11] font-semibold text-zinc-50' : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
+        }"><span>${t.name}</span><span class="rounded bg-white/[0.1] px-1 font-mono text-[10px] tabular-nums text-zinc-300">${t.nodes.length}</span></button>`;
+      }).join('');
+
+      // Dynamic Queue visibility (ONLY visible while running!)
+      const qBtn = document.getElementById('btn-live-queue');
+      qBtn.classList.toggle('hidden', !tab.running);
+      qBtn.classList.toggle('flex', tab.running);
+      document.getElementById('live-queue-text').textContent = `生成中 ${tab.progress}%`;
+
+      // UNIFIED SELECTED-NODE FLOATING TOOLBAR (Anchored 12px above selected node or multi-selection bounds!)
+      renderImageSelectionToolbar(tab);
+
+      const isEmpty = tab.nodes.length === 0;
+      document.getElementById('empty-onboarding').classList.toggle('hidden', !isEmpty);
+      const nodesBox = document.getElementById('canvas-nodes');
+      const wiresSvg = document.getElementById('canvas-wires');
+      if (isEmpty) { nodesBox.innerHTML = ''; wiresSvg.innerHTML = ''; return; }
+
+      const byId = Object.fromEntries(tab.nodes.map((n) => [n.id, n]));
+      const getOutAnchor = (n) => {
+        if (n.kind === 'image') return { x: n.x + n.w, y: n.y + 106 };
+        if (n.kind === 'product') return { x: n.x + n.w, y: n.y + 78 };
+        if (n.kind === 'prompt') return { x: n.x + n.w, y: n.y + 72 };
+        if (n.kind === 'gen') return { x: n.x + n.w, y: n.y + 150 };
+        return { x: n.x + n.w, y: n.y + 144 };
+      };
+      const getInAnchor = (n, slot) => {
+        if (n.kind === 'gen') {
+          if (slot === 'product') return { x: n.x, y: n.y + 148 };
+          if (slot === 'prompt') return { x: n.x, y: n.y + 226 };
+          return { x: n.x, y: n.y + 68 };
+        }
+        return { x: n.x, y: n.y + 144 };
+      };
+      const WIRE_COLORS = { base: '#a9d63f', product: '#38bdf8', prompt: '#fbbf24', output: '#e4e4e7' };
+      wiresSvg.innerHTML = (tab.edges || []).map((ed) => {
+        const s = byId[ed.from], t = byId[ed.to];
+        if (!s || !t) return '';
+        const p1 = getOutAnchor(s);
+        const p2 = getInAnchor(t, ed.slot);
+        const dx = Math.max(48, Math.abs(p2.x - p1.x) * 0.45);
+        const c1x = p1.x + dx, c1y = p1.y, c2x = p2.x - dx, c2y = p2.y;
+        const d = `M ${p1.x} ${p1.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`;
+        // Exact cubic Bézier midpoint (t = 0.5)
+        const mx = 0.125 * p1.x + 0.375 * c1x + 0.375 * c2x + 0.125 * p2.x;
+        const my = 0.125 * p1.y + 0.375 * c1y + 0.375 * c2y + 0.125 * p2.y;
+        const stroke = WIRE_COLORS[ed.slot] || '#a1a1aa';
+        const opacity = ed.slot === 'output' ? 0.34 : 0.58;
+        return `<g class="wire-group pointer-events-auto cursor-pointer" onclick="removeCanvasEdge('${ed.id}', event)">
+          <path d="${d}" fill="none" stroke="transparent" stroke-width="16"/>
+          <path class="wire-visible" d="${d}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="2"/>
+          <g class="wire-cut" transform="translate(${mx.toFixed(1)}, ${my.toFixed(1)})">
+            <circle r="9" fill="#181920" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
+            <path d="M -3 -3 L 3 3 M 3 -3 L -3 3" stroke="#f4f4f6" stroke-width="1.5" stroke-linecap="round"/>
+          </g>
+        </g>`;
+      }).join('');
+
+      nodesBox.innerHTML = tab.nodes.map((n) => {
+        const sel = tab.selectedIds.has(n.id) ? 'studio-card-selected' : '';
+        if (n.kind === 'image') {
+          return `<div onclick="selectNode('${n.id}', event)" ondblclick="event.stopPropagation(); openLightbox('before')" style="left:${n.x}px;top:${n.y}px;width:${n.w}px" class="studio-card ${sel} group absolute cursor-pointer p-2 transition">
+            <button onclick="openPortConnectMenu('${n.id}', event)" data-port-label="底图输出 · 点接下游" class="node-port port-out -right-1.5 top-[100px] bg-[#9ec335]"></button>
+            <div class="mb-1.5 flex items-center justify-between px-1 text-[11px]"><span class="font-medium text-zinc-300">${n.role}</span><span class="font-mono text-[10px] text-zinc-500">${n.badge}</span></div>
+            <div class="relative flex h-[178px] flex-col justify-between overflow-hidden rounded-[14px] bg-gradient-to-br from-sky-900 via-slate-800 to-orange-900/75 p-2">
+              <div class="flex justify-end">${tab.hasMask ? `<span class="rounded-full bg-rose-500/85 px-2 py-0.5 text-[10px] font-medium text-white">蒙版</span>` : ''}</div>
+              ${tab.hasMask ? `<div class="mx-auto h-9 w-9 rounded-full bg-rose-500/50 ring-2 ring-rose-300/75"></div>` : ''}
+              <button onclick="event.stopPropagation(); openModal('modal-mask')" class="w-full cursor-pointer rounded-xl bg-black/60 py-1.5 text-[11px] font-medium text-zinc-100 opacity-0 backdrop-blur transition group-hover:opacity-100">局部蒙版涂抹</button>
+            </div>
+          </div>`;
+        }
+        if (n.kind === 'product') {
+          return `<div onclick="selectNode('${n.id}', event)" style="left:${n.x}px;top:${n.y}px;width:${n.w}px" class="studio-card ${sel} absolute cursor-pointer p-2 transition">
+            <button onclick="openPortConnectMenu('${n.id}', event)" data-port-label="真产品输出 · 点接下游" class="node-port port-out -right-1.5 top-[72px] bg-sky-400"></button>
+            <div class="mb-1.5 flex items-center justify-between px-1 text-[11px]"><span class="font-medium text-sky-300">${n.role}</span><span class="font-mono text-[10px] text-sky-400/80">${n.badge}</span></div>
+            <div class="flex h-[126px] items-center justify-center rounded-[14px] bg-gradient-to-br from-zinc-800 via-zinc-900 to-emerald-950/70">
+              <div class="h-16 w-6 rounded-t-md rounded-b-lg bg-gradient-to-b from-zinc-200 via-rose-500 to-amber-500 shadow-lg"></div>
+            </div>
+          </div>`;
+        }
+        if (n.kind === 'prompt') {
+          return `<div onclick="selectNode('${n.id}', event)" ondblclick="event.stopPropagation(); openPromptModal()" style="left:${n.x}px;top:${n.y}px;width:${n.w}px" class="studio-card ${sel} absolute cursor-pointer p-3 transition">
+            <button onclick="openPortConnectMenu('${n.id}', event)" data-port-label="提示词输出 · 点接下游" class="node-port port-out -right-1.5 top-[66px] bg-amber-400"></button>
+            <div class="mb-1.5 flex items-center justify-between"><span class="text-xs font-medium text-zinc-200">${n.role}</span><span class="text-[10px] text-zinc-500">${n.badge}</span></div>
+            <p class="line-clamp-4 text-[11.5px] leading-[1.6] text-zinc-300">${tab.promptText || '双击输入提示词…'}</p>
+          </div>`;
+        }
+        if (n.kind === 'gen') {
+          // FULL REAL PARAMETERS PRESERVED (Model / Resolution / Aspect + Count / Prompt Strategy / Mask Semantic)
+          // Styled cleanly in Floating Islands glass — decorative pill replaced with real conditional upstreamStale badge!
+          return `<div onclick="selectNode('${n.id}', event)" style="left:${n.x}px;top:${n.y}px;width:${n.w}px" class="studio-card ${sel} absolute cursor-pointer p-3.5 transition">
+            <!-- Left Input Ports & Right Output Port with Hover Semantic Labels -->
+            <span data-port-label="场景底图" class="node-port port-in -left-1.5 top-[62px] bg-[#9ec335]"></span>
+            <span data-port-label="真产品" class="node-port port-in -left-1.5 top-[142px] bg-sky-400"></span>
+            <span data-port-label="提示词" class="node-port port-in -left-1.5 top-[220px] bg-amber-400"></span>
+            <button onclick="openPortConnectMenu('${n.id}', event)" data-port-label="成品输出 · 点接下游" class="node-port port-out -right-1.5 top-[144px] bg-zinc-200"></button>
+
+            <div class="mb-2.5 flex items-center justify-between">
+              <span class="text-[12.5px] font-semibold text-zinc-100">${n.role}</span>
+              ${tab.upstreamStale ? `<button onclick="runLiveGen(event)" class="cursor-pointer rounded-full border border-amber-400/30 bg-amber-400/12 px-2 py-0.5 text-[10px] font-medium text-amber-200 transition hover:bg-amber-400/22">上游已更新</button>` : ''}
+            </div>
+
+            <div class="space-y-2.5 text-[11px]">
+              <!-- 1. Custom Dark Studio Model Dropdown (Zero native OS <select>) -->
+              <div class="relative">
+                <div class="mb-1 text-[10.5px] text-zinc-400">模型</div>
+                <button onclick="toggleStudioSelect('sel-model-${n.id}', event)" class="flex h-[32px] w-full cursor-pointer items-center justify-between rounded-[10px] border border-white/[0.08] bg-black/35 px-2.5 font-mono text-[11px] text-zinc-100 transition hover:border-white/[0.18]">
+                  <span class="truncate">${tab.model}</span>
+                  <svg class="h-3.5 w-3.5 shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div id="sel-model-${n.id}" data-studio-select-menu="true" onclick="event.stopPropagation()" class="studio-menu hidden absolute left-0 top-[calc(100%+5px)] z-50 w-full p-1">
+                  ${[
+                    { v: 'gemini-3-pro-image', l: 'gemini-3-pro-image (NB3 Pro)' },
+                    { v: 'gpt-image-2', l: 'gpt-image-2' },
+                    { v: 'seedream-4.5', l: 'seedream-4.5' }
+                  ].map((o) => `<button onclick="setGenModel('${o.v}', event); closeStudioSelects()" class="studio-menu-item justify-between font-mono text-[11px] ${tab.model === o.v ? 'is-active' : ''}"><span class="truncate">${o.l}</span><span class="text-zinc-200">${tab.model === o.v ? '✓' : ''}</span></button>`).join('')}
+                </div>
+              </div>
+
+              <!-- 2. Resolution -->
+              <div>
+                <div class="mb-1 text-[10.5px] text-zinc-400">分辨率</div>
+                <div class="grid grid-cols-4 gap-1 rounded-[10px] bg-black/35 p-0.5 font-mono">
+                  ${['1K','2K','4K','8K'].map((r) => `<button onclick="setGenRes('${r}', event)" class="cursor-pointer rounded-[7px] py-1 transition ${tab.resolution === r ? 'bg-white/[0.15] font-semibold text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'}">${r}</button>`).join('')}
+                </div>
+              </div>
+
+              <!-- 3. Custom Dark Studio Aspect Ratio + Image Count -->
+              <div class="grid grid-cols-2 gap-2">
+                <div class="relative">
+                  <div class="mb-1 text-[10.5px] text-zinc-400">画幅比例</div>
+                  <button onclick="toggleStudioSelect('sel-aspect-${n.id}', event)" class="flex h-[30px] w-full cursor-pointer items-center justify-between rounded-[10px] border border-white/[0.08] bg-black/35 px-2.5 font-mono text-[11px] text-zinc-100 transition hover:border-white/[0.18]">
+                    <span class="truncate">${tab.aspect}</span>
+                    <svg class="h-3.5 w-3.5 shrink-0 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div id="sel-aspect-${n.id}" data-studio-select-menu="true" onclick="event.stopPropagation()" class="studio-menu hidden absolute left-0 top-[calc(100%+5px)] z-50 w-full p-1">
+                    ${['自动 (4:5)','4:5','1:1','9:16','16:9'].map((a) => `<button onclick="setGenAspect('${a}', event); closeStudioSelects()" class="studio-menu-item justify-between font-mono text-[11px] ${tab.aspect === a ? 'is-active' : ''}"><span>${a}</span><span class="text-zinc-200">${tab.aspect === a ? '✓' : ''}</span></button>`).join('')}
+                  </div>
+                </div>
+                <div>
+                  <div class="mb-1 text-[10.5px] text-zinc-400">生成张数</div>
+                  <div class="grid grid-cols-4 gap-0.5 rounded-[10px] bg-black/35 p-0.5 font-mono">
+                    ${['1','2','3','4'].map((c) => `<button onclick="setGenCount('${c}', event)" class="cursor-pointer rounded-[7px] py-1 transition ${tab.imageCount === c ? 'bg-white/[0.15] font-semibold text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'}">${c}</button>`).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Prompt Strategy -->
+              <div>
+                <div class="mb-1 text-[10.5px] text-zinc-400">提示词策略</div>
+                <div class="grid grid-cols-3 gap-1 rounded-[10px] bg-black/35 p-0.5">
+                  ${['保留场景','仅锁产品','纯净直传'].map((s) => `<button onclick="setGenStrategy('${s}', event)" class="cursor-pointer rounded-[7px] py-1 transition ${tab.promptStrategy === s ? 'bg-white/[0.15] font-semibold text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'}">${s}</button>`).join('')}
+                </div>
+              </div>
+
+              <!-- 5. Mask Semantic (Auto-shown when mask image connected!) -->
+              ${tab.hasMask ? `
+              <div>
+                <div class="mb-1 text-[10.5px] text-zinc-400">蒙版语义</div>
+                <div class="grid grid-cols-2 gap-1 rounded-[10px] bg-black/35 p-0.5">
+                  <button onclick="setGenMaskMode('local', event)" class="cursor-pointer rounded-[7px] py-1 transition ${tab.maskMode === 'local' ? 'bg-white/[0.16] font-semibold text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'}">局部重绘</button>
+                  <button onclick="setGenMaskMode('priority', event)" class="cursor-pointer rounded-[7px] py-1 transition ${tab.maskMode === 'priority' ? 'bg-amber-400/22 font-semibold text-amber-200' : 'text-zinc-400 hover:text-zinc-200'}">重点纠错</button>
+                </div>
+              </div>` : ''}
+            </div>
+
+            ${tab.running
+              ? `<div class="mt-3 space-y-2"><div class="h-1 overflow-hidden rounded-full bg-white/[0.08]"><div class="h-full rounded-full bg-[#9ec335] transition-all duration-300" style="width:${tab.progress}%"></div></div><button onclick="runLiveGen(event)" class="h-8 w-full cursor-pointer rounded-xl bg-white/[0.08] text-xs font-medium text-zinc-200 hover:bg-white/[0.14]">停止</button></div>`
+              : `<button onclick="runLiveGen(event)" class="mt-3 h-9 w-full cursor-pointer rounded-xl text-xs font-bold text-[#0c1204] transition active:scale-[0.98]" style="background: var(--b-lime);">生成</button>`
+            }
+          </div>`;
+        }
+        // 100% PURE UNOBSTRUCTED OUTPUT CARD: Zero duplicate corner hover icons!
+        // Single-click shows Floating Selection Bar directly above; double-click opens Darkroom Lightbox; right-click saves straight to Eagle!
+        return `<div onclick="selectNode('${n.id}', event)" ondblclick="event.stopPropagation(); openLightbox('after')" style="left:${n.x}px;top:${n.y}px;width:${n.w}px" class="studio-card ${sel} group absolute cursor-pointer p-2 transition">
+          <span data-port-label="成品输入" class="node-port port-in -left-1.5 top-[138px] bg-zinc-200"></span>
+          <button onclick="openPortConnectMenu('${n.id}', event)" data-port-label="成品输出 · 点接下游" class="node-port port-out -right-1.5 top-[138px] bg-[#9ec335]"></button>
+          <div class="mb-1.5 flex items-center justify-between px-1 text-[11px]">
+            <span class="font-medium text-zinc-200">${n.role}</span>
+            ${tab.upstreamStale
+              ? `<span class="rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">待重跑</span>`
+              : `<span class="font-mono text-[10px] text-zinc-500">${n.badge}</span>`}
+          </div>
+          <div id="output-card-surface" class="relative flex h-[270px] items-center justify-center overflow-hidden rounded-[14px]" style="background: linear-gradient(135deg, #075985 0%, #1e293b 55%, #9a3412 100%);">
+            <span id="output-orig-pill" class="hidden absolute left-2.5 top-2.5 rounded-full bg-black/70 px-2.5 py-0.5 text-[10.5px] font-medium text-zinc-100">原图对照</span>
+            <div id="output-card-bottle" class="h-16 w-6 rounded-t-md rounded-b-lg bg-gradient-to-b from-zinc-100 via-rose-500 to-amber-400 shadow-[0_0_20px_rgba(251,146,60,0.45)] transition-all"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // ==================== UNIFIED FLOATING SELECTION TOOLBAR (Image Canvas + Video Studio) ====================
+    const FB_ICONS = {
+      edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+      base: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>',
+      swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
+      split: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><line x1="12" x2="12" y1="3" y2="21"/></svg>',
+      copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+      unlink: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" x2="8" y1="2" y2="5"/><line x1="2" x2="5" y1="8" y2="8"/><line x1="16" x2="16" y1="19" y2="22"/><line x1="19" x2="22" y1="16" y2="16"/></svg>',
+      link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+      trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+      more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+      play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+      grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>',
+      group: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5c0-1.1.9-2 2-2h2"/><path d="M17 3h2c1.1 0 2 .9 2 2v2"/><path d="M21 17v2c0 1.1-.9 2-2 2h-2"/><path d="M7 21H5c-1.1 0-2-.9-2-2v-2"/><rect width="8" height="8" x="8" y="8" rx="1"/></svg>',
+      star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+      chev: '<svg class="h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>'
+    };
+
+    window.duplicateSelectedNodes = () => {
+      const tab = getTab();
+      const sel = tab.nodes.filter((n) => tab.selectedIds.has(n.id));
+      if (!sel.length) return;
+      pushHistory();
+      const newIds = [];
+      sel.forEach((n, idx) => {
+        const nid = 'n-dup-' + Date.now() + '-' + idx;
+        tab.nodes.push({ ...n, id: nid, x: n.x + 36, y: n.y + 36 });
+        newIds.push(nid);
+      });
+      tab.selectedIds = new Set(newIds);
+      renderAll();
+      flashToast('已复制节点');
+    };
+
+    window.spawnDownstreamContinue = (roleName) => {
+      const tab = getTab();
+      const src = tab.nodes.find((n) => tab.selectedIds.has(n.id));
+      if (!src) return;
+      pushHistory();
+      const nid = 'n-next-' + Date.now();
+      tab.nodes.push({ id: nid, kind: 'gen', role: roleName, x: Math.min(window.innerWidth - 320, src.x + src.w + 56), y: src.y, w: 296 });
+      tab.selectedIds = new Set([nid]);
+      closeStudioSelects();
+      renderAll();
+      flashToast('已派生下游节点：' + roleName);
+    };
+
+    function renderImageSelectionToolbar(tab) {
+      const bar = document.getElementById('selection-toolbar');
+      if (!bar) return;
+      const selNodes = tab.nodes.filter((n) => tab.selectedIds.has(n.id));
+      if (!selNodes.length) { bar.classList.add('hidden'); return; }
+
+      const minX = Math.min(...selNodes.map((n) => n.x));
+      const maxX = Math.max(...selNodes.map((n) => n.x + n.w));
+      const minY = Math.min(...selNodes.map((n) => n.y));
+      const cx = Math.max(195, Math.min(window.innerWidth - 215, Math.round((minX + maxX) / 2)));
+      const top = minY - 50 < 66 ? minY + 340 : minY - 50;
+      bar.style.left = cx + 'px';
+      bar.style.top = Math.max(66, Math.min(window.innerHeight - 108, top)) + 'px';
+
+      let html = '';
+      if (selNodes.length >= 2) {
+        html = `
+          <span class="px-2 font-mono text-[11px] text-zinc-400">${selNodes.length} 项</span>
+          <span class="fb-div"></span>
+          <button onclick="flashToast('已按泳道自动对齐')" class="fb-btn">${FB_ICONS.grid}<span>整理</span></button>
+          <button onclick="flashToast('已成组 (⌘G)')" class="fb-btn">${FB_ICONS.group}<span>成组</span></button>
+          <button onclick="openLightbox('split')" class="fb-btn">${FB_ICONS.split}<span>对比</span></button>
+          <span class="fb-div"></span>
+          <button onclick="duplicateSelectedNodes()" data-tip="复制 (⌘D)" class="dock-tip fb-btn fb-icon">${FB_ICONS.copy}</button>
+          <button onclick="deleteSelectedNodes()" data-tip="删除 (⌫)" class="dock-tip fb-btn fb-icon fb-danger">${FB_ICONS.trash}</button>`;
+      } else {
+        const n = selNodes[0];
+        if (n.kind === 'output') {
+          html = `
+            <button onclick="promoteOutputToNextRoundMask(event)" class="fb-btn">${FB_ICONS.edit}<span>蒙版</span></button>
+            <button onclick="promoteOutputToNextRoundMask(event)" class="fb-btn">${FB_ICONS.base}<span>设为底图</span></button>
+            <button onclick="openLightbox('split')" class="fb-btn">${FB_ICONS.split}<span>对比</span></button>
+            <div class="relative">
+              <button onclick="toggleStudioSelect('fb-continue-pop', event)" class="fb-btn"><span>继续创作</span>${FB_ICONS.chev}</button>
+              <div id="fb-continue-pop" data-studio-select-menu="true" class="studio-menu hidden absolute left-0 top-[calc(100%+6px)] z-50 w-[164px] p-1">
+                <button onclick="closeStudioSelects(); openCropReviewModal()" class="studio-menu-item">4K 局部精修审核</button>
+                <button onclick="spawnConnectedDownstream('${n.id}', 'gen', '单图重塑光影', 'base')" class="studio-menu-item">单图重塑光影</button>
+                <button onclick="spawnConnectedDownstream('${n.id}', 'gen', '智能扩图', 'base')" class="studio-menu-item">智能扩图</button>
+                <button onclick="spawnConnectedDownstream('${n.id}', 'gen', '高清超分', 'base')" class="studio-menu-item">高清超分</button>
+              </div>
+            </div>
+            <span class="fb-div"></span>
+            <button onclick="duplicateSelectedNodes()" data-tip="复制 (⌘D)" class="dock-tip fb-btn fb-icon">${FB_ICONS.copy}</button>
+            <button onclick="disconnectSelectedNodeEdges()" data-tip="断开连线" class="dock-tip fb-btn fb-icon">${FB_ICONS.unlink}</button>
+            <button onclick="deleteSelectedNodes()" data-tip="删除 (⌫)" class="dock-tip fb-btn fb-icon fb-danger">${FB_ICONS.trash}</button>
+            <div class="relative">
+              <button onclick="toggleStudioSelect('fb-more-pop', event)" data-tip="更多" class="dock-tip fb-btn fb-icon">${FB_ICONS.more}</button>
+              <div id="fb-more-pop" data-studio-select-menu="true" class="studio-menu hidden absolute right-0 top-[calc(100%+6px)] z-50 w-[148px] p-1">
+                <button onclick="selectAllNodes(); closeStudioSelects()" class="studio-menu-item">选中整条链路</button>
+                <button onclick="flashToast('已打开智能拆层 (Extract)'); closeStudioSelects()" class="studio-menu-item">智能拆层</button>
+                <button onclick="flashToast('已收藏到品牌产品库'); closeStudioSelects()" class="studio-menu-item">收藏到资产库</button>
+                <div class="my-1 h-px bg-white/[0.06]"></div>
+                <button onclick="flashToast('已清空节点图片'); closeStudioSelects()" class="studio-menu-item text-rose-300">清空内容</button>
+              </div>
+            </div>`;
+        } else if (n.kind === 'image' || n.kind === 'product') {
+          html = `
+            <button onclick="openModal('modal-mask')" class="fb-btn">${FB_ICONS.edit}<span>蒙版</span></button>
+            <button onclick="flashToast('选择本地新图片替换（保留连线）')" class="fb-btn">${FB_ICONS.swap}<span>换图</span></button>
+            <div class="relative">
+              <button onclick="toggleStudioSelect('fb-continue-pop', event)" class="fb-btn"><span>继续创作</span>${FB_ICONS.chev}</button>
+              <div id="fb-continue-pop" data-studio-select-menu="true" class="studio-menu hidden absolute left-0 top-[calc(100%+6px)] z-50 w-[156px] p-1">
+                <button onclick="spawnDownstreamContinue('产品替换融合')" class="studio-menu-item">产品替换融合</button>
+                <button onclick="spawnDownstreamContinue('模特手持换品')" class="studio-menu-item">模特手持换品</button>
+                <button onclick="spawnDownstreamContinue('单图重塑光影')" class="studio-menu-item">单图重塑光影</button>
+                <button onclick="spawnDownstreamContinue('高清超分')" class="studio-menu-item">高清超分</button>
+              </div>
+            </div>
+            <span class="fb-div"></span>
+            <button onclick="duplicateSelectedNodes()" data-tip="复制 (⌘D)" class="dock-tip fb-btn fb-icon">${FB_ICONS.copy}</button>
+            <button onclick="disconnectSelectedNodeEdges()" data-tip="断开连线" class="dock-tip fb-btn fb-icon">${FB_ICONS.unlink}</button>
+            <button onclick="deleteSelectedNodes()" data-tip="删除 (⌫)" class="dock-tip fb-btn fb-icon fb-danger">${FB_ICONS.trash}</button>
+            <div class="relative">
+              <button onclick="toggleStudioSelect('fb-more-pop', event)" data-tip="更多" class="dock-tip fb-btn fb-icon">${FB_ICONS.more}</button>
+              <div id="fb-more-pop" data-studio-select-menu="true" class="studio-menu hidden absolute right-0 top-[calc(100%+6px)] z-50 w-[148px] p-1">
+                <button onclick="selectAllNodes(); closeStudioSelects()" class="studio-menu-item">选中整条链路</button>
+                <button onclick="flashToast('已收藏到品牌产品库'); closeStudioSelects()" class="studio-menu-item">收藏到资产库</button>
+                <div class="my-1 h-px bg-white/[0.06]"></div>
+                <button onclick="flashToast('已清空图片'); closeStudioSelects()" class="studio-menu-item text-rose-300">清空内容</button>
+              </div>
+            </div>`;
+        } else if (n.kind === 'prompt') {
+          html = `
+            <button onclick="openPromptModal()" class="fb-btn">${FB_ICONS.edit}<span>编辑</span></button>
+            <button onclick="flashToast('已复制提示词文案')" class="fb-btn">${FB_ICONS.copy}<span>复制文案</span></button>
+            <span class="fb-div"></span>
+            <button onclick="selectAllNodes()" data-tip="选中整条链路" class="dock-tip fb-btn fb-icon">${FB_ICONS.link}</button>
+            <button onclick="duplicateSelectedNodes()" data-tip="复制节点 (⌘D)" class="dock-tip fb-btn fb-icon">${FB_ICONS.copy}</button>
+            <button onclick="disconnectSelectedNodeEdges()" data-tip="断开连线" class="dock-tip fb-btn fb-icon">${FB_ICONS.unlink}</button>
+            <button onclick="deleteSelectedNodes()" data-tip="删除 (⌫)" class="dock-tip fb-btn fb-icon fb-danger">${FB_ICONS.trash}</button>`;
+        } else {
+          // Generation Node
+          html = `
+            <button onclick="runLiveGen(event)" class="fb-btn fb-accent">${FB_ICONS.play}<span>${tab.running ? '停止' : '运行'}</span></button>
+            <button onclick="selectAllNodes()" class="fb-btn">${FB_ICONS.link}<span>选整链</span></button>
+            <span class="fb-div"></span>
+            <button onclick="duplicateSelectedNodes()" data-tip="复制节点 (⌘D)" class="dock-tip fb-btn fb-icon">${FB_ICONS.copy}</button>
+            <button onclick="disconnectSelectedNodeEdges()" data-tip="断开连线" class="dock-tip fb-btn fb-icon">${FB_ICONS.unlink}</button>
+            <button onclick="deleteSelectedNodes()" data-tip="删除 (⌫)" class="dock-tip fb-btn fb-icon fb-danger">${FB_ICONS.trash}</button>`;
+        }
+      }
+      bar.innerHTML = html;
+      bar.classList.remove('hidden');
+    }
+
+    function renderVideoSelectionToolbar() {
+      const bar = document.getElementById('video-selection-toolbar');
+      if (!bar) return;
+      const sel = vState.nodes.find((n) => n.id === vState.selectedId);
+      // Cut #4: Hide top floating toolbar on video shots (actions live cleanly in the bottom floating console header — zero top+bottom sandwich!)
+      if (!sel || sel.kind === 'video') { bar.classList.add('hidden'); return; }
+      const cx = Math.max(195, Math.min(window.innerWidth - 215, Math.round(sel.x + sel.w / 2)));
+      const top = Math.max(66, sel.y - 62);
+      bar.style.left = cx + 'px';
+      bar.style.top = top + 'px';
+
+      let html = '';
+      if (sel.kind === 'image') {
+        html = `
+          <button onclick="setVideoToolMode('connect'); vState.connectingFrom='${sel.id}'; flashToast('请点击目标视频镜头完成连线'); renderVideoStudio();" class="fb-btn fb-accent">${FB_ICONS.link}<span>连到镜头</span></button>
+          <button onclick="flashToast('选择新关键帧替换')" class="fb-btn">${FB_ICONS.swap}<span>换图</span></button>
+          <span class="fb-div"></span>
+          <button onclick="vState.edges=vState.edges.filter(ed=>ed.from!=='${sel.id}'&&ed.to!=='${sel.id}'); renderVideoStudio(); flashToast('已断开连线')" data-tip="断开连线" class="dock-tip fb-btn fb-icon">${FB_ICONS.unlink}</button>
+          <button onclick="vState.nodes=vState.nodes.filter(x=>x.id!=='${sel.id}'); vState.edges=vState.edges.filter(ed=>ed.from!=='${sel.id}'&&ed.to!=='${sel.id}'); vState.selectedId=null; renderVideoStudio();" data-tip="删除节点" class="dock-tip fb-btn fb-icon fb-danger">${FB_ICONS.trash}</button>`;
+      } else {
+        html = `
+          <button onclick="setVideoToolMode('connect'); vState.connectingFrom='${sel.id}'; flashToast('请点击目标视频镜头完成连线'); renderVideoStudio();" class="fb-btn fb-accent">${FB_ICONS.link}<span>连到镜头</span></button>
+          <button onclick="flashToast('已复制分镜脚本')" class="fb-btn">${FB_ICONS.copy}<span>复制</span></button>
+          <span class="fb-div"></span>
+          <button onclick="vState.edges=vState.edges.filter(ed=>ed.from!=='${sel.id}'&&ed.to!=='${sel.id}'); renderVideoStudio(); flashToast('已断开连线')" data-tip="断开连线" class="dock-tip fb-btn fb-icon">${FB_ICONS.unlink}</button>
+          <button onclick="vState.nodes=vState.nodes.filter(x=>x.id!=='${sel.id}'); vState.edges=vState.edges.filter(ed=>ed.from!=='${sel.id}'&&ed.to!=='${sel.id}'); vState.selectedId=null; renderVideoStudio();" data-tip="删除节点" class="dock-tip fb-btn fb-icon fb-danger">${FB_ICONS.trash}</button>`;
+      }
+      bar.innerHTML = html;
+      bar.classList.remove('hidden');
+    }
+
+    function renderLayersList() {
+      const tab = getTab();
+      document.getElementById('layers-list').innerHTML = tab.nodes.length
+        ? tab.nodes.map((n) => `<button onclick="closeAllDrawers(); selectNode('${n.id}', {stopPropagation:()=>{}, shiftKey:false})" class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-left hover:bg-white/[0.08]"><span class="font-medium text-zinc-100">${n.role}</span><span class="font-mono text-[10px] text-zinc-400">${n.badge || ''}</span></button>`).join('')
+        : '<div class="py-8 text-center text-zinc-500">当前画布为空</div>';
+    }
+
+    window.openPromptModal = () => { document.getElementById('prompt-edit-area').value = getTab().promptText; openModal('modal-prompt'); };
+    window.savePromptModal = () => {
+      const tab = getTab();
+      pushHistory();
+      tab.promptText = document.getElementById('prompt-edit-area').value.trim();
+      if (tab.hasOutput) tab.upstreamStale = true;
+      closeModal('modal-prompt');
+      renderAll();
+      if (tab.upstreamStale) flashToast('提示词已更新 · 下游成品已标记「上游已更新」');
+    };
+    window.applyPromptFromLib = (label) => {
+      const tab = getTab();
+      pushHistory();
+      tab.promptText = label === '滑雪手持替换'
+        ? '以 @Image 001 单板滑雪底图为基础，将产品按真实 30ml 口红级体量替换为 @Image 002 真产品，四层雪地自然物理光影融合。'
+        : '锁定机身几何与倒角，左上方 30° 窄条形柔光箱纵向金属扫光，右后冷中性轮廓光，暗部 1.5 档高级灰。';
+      if (tab.hasOutput) tab.upstreamStale = true;
+      closeAllDrawers(); renderAll(); flashToast('已写入提示词');
+    };
+
+    window.showContextMenu = (e) => {
+      e.preventDefault(); closePopovers();
+      state.contextPoint = { x: e.clientX, y: e.clientY };
+      const inp = document.getElementById('ctx-search-input');
+      if (inp) inp.value = '';
+      renderRightClickCatalog('');
+      const menu = document.getElementById('context-menu');
+      const left = Math.max(16, Math.min(window.innerWidth - 252, e.clientX));
+      menu.style.left = left + 'px';
+      menu.style.top = Math.max(68, Math.min(window.innerHeight - 390, e.clientY)) + 'px';
+      const sub = document.getElementById('ctx-more-submenu');
+      if (sub) {
+        sub.style.left = left > window.innerWidth - 460 ? 'auto' : 'calc(100% + 6px)';
+        sub.style.right = left > window.innerWidth - 460 ? 'calc(100% + 6px)' : 'auto';
+      }
+      menu.classList.remove('hidden');
+      if (inp) setTimeout(() => inp.focus(), 20);
+    };
+    window.hideContextMenu = () => document.getElementById('context-menu').classList.add('hidden');
+    window.setCanvasTool = (tool) => {
+      state.tool = tool;
+      document.getElementById('tool-select').className = tool === 'select' ? 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/[0.12] text-zinc-50' : 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/[0.08]';
+      document.getElementById('tool-pan').className = tool === 'pan' ? 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/[0.12] text-zinc-50' : 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/[0.08]';
+    };
+    window.setBgStyle = (idx) => {
+      state.bgIndex = idx;
+      const ws = document.getElementById('workspace-image');
+      ws.classList.remove('canvas-dots', 'canvas-lines', 'canvas-plain');
+      ws.classList.add(['canvas-dots', 'canvas-lines', 'canvas-plain'][idx]);
+      closePopovers();
+    };
+    window.cycleZoom = () => {
+      state.zoomIdx = (state.zoomIdx + 1) % state.zooms.length;
+      const z = state.zooms[state.zoomIdx];
+      document.getElementById('zoom-label-left').querySelector('span').textContent = z + '%';
+      document.getElementById('canvas-stage').style.transform = `scale(${z / 100})`;
+    };
+    window.fitCanvas = () => {
+      state.zoomIdx = 2;
+      document.getElementById('zoom-label-left').querySelector('span').textContent = '100%';
+      document.getElementById('canvas-stage').style.transform = 'scale(1)';
+    };
+
+    window.switchSettingsTab = (key, btn) => {
+      document.querySelectorAll('.set-nav-btn').forEach((b) => b.className = 'set-nav-btn flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-zinc-400 hover:bg-white/[0.05]');
+      btn.className = 'set-nav-btn flex w-full cursor-pointer items-center justify-between rounded-xl bg-white/[0.1] px-3 py-2 font-medium text-zinc-100';
+      document.querySelectorAll('[data-setpane]').forEach((p) => p.classList.toggle('hidden', p.getAttribute('data-setpane') !== key));
+    };
+
+    // Mask Canvas Drawing
+    window.maskTool = 'paint';
+    const mCanvas = document.getElementById('mask-canvas');
+    const mCtx = mCanvas.getContext('2d');
+    let mStrokes = [{ x: 215, y: 280, r: 28 }, { x: 236, y: 260, r: 24 }];
+    function drawMaskCanvas() {
+      const w = mCanvas.width, h = mCanvas.height;
+      const g = mCtx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#0c4a6e'); g.addColorStop(0.55, '#1e293b'); g.addColorStop(1, '#7c2d12');
+      mCtx.fillStyle = g; mCtx.fillRect(0, 0, w, h);
+      mCtx.fillStyle = 'rgba(244,63,94,0.48)'; mCtx.strokeStyle = 'rgba(255,165,195,0.85)'; mCtx.lineWidth = 2;
+      mStrokes.forEach((s) => { mCtx.beginPath(); mCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2); mCtx.fill(); mCtx.stroke(); });
+      document.getElementById('mask-area-pct').textContent = Math.min(28, (mStrokes.length * 1.45)).toFixed(1) + '%';
+    }
+    let mPainting = false;
+    function pushMaskStroke(e) {
+      const rect = mCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (mCanvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (mCanvas.height / rect.height);
+      const r = Number(document.getElementById('mask-brush-r').value);
+      if (window.maskTool === 'erase') mStrokes = mStrokes.filter((s) => Math.hypot(s.x - x, s.y - y) > r + s.r * 0.6);
+      else mStrokes.push({ x, y, r });
+      drawMaskCanvas();
+    }
+    mCanvas.addEventListener('pointerdown', (e) => { mPainting = true; mCanvas.setPointerCapture(e.pointerId); pushMaskStroke(e); });
+    mCanvas.addEventListener('pointermove', (e) => { if (mPainting) pushMaskStroke(e); });
+    mCanvas.addEventListener('pointerup', () => { mPainting = false; });
+    window.clearMaskStrokes = () => { mStrokes = []; drawMaskCanvas(); };
+    window.setMaskSemantic = (m) => {
+      getTab().maskMode = m;
+      document.getElementById('m-btn-local').className = m === 'local' ? 'h-7 cursor-pointer rounded-full bg-white/[0.16] px-3 font-semibold text-zinc-50' : 'h-7 cursor-pointer rounded-full px-3 text-zinc-400 hover:text-zinc-100';
+      document.getElementById('m-btn-prio').className = m === 'priority' ? 'h-7 cursor-pointer rounded-full bg-amber-400/22 px-3 font-semibold text-amber-200' : 'h-7 cursor-pointer rounded-full px-3 text-zinc-400 hover:text-zinc-100';
+    };
+    window.setFlowTool = (tool, btn) => {
+      window.maskTool = tool === 'erase' ? 'erase' : 'paint';
+      document.querySelectorAll('.flow-tool-btn').forEach((b) => b.classList.remove('bg-white/[0.12]', 'text-white'));
+      if (btn) btn.classList.add('bg-white/[0.12]', 'text-white');
+    };
+    window.openCropReviewModal = () => { openModal('modal-crop-review'); setCropReviewView('split'); };
+    window.setCropReviewView = (mode) => {
+      ['split', 'blended', 'patch', 'before'].forEach((k) => {
+        const b = document.getElementById('cr-tab-' + k);
+        if (b) b.className = mode === k ? 'h-7 cursor-pointer rounded-full bg-white/[0.15] px-3 font-medium text-zinc-50' : 'h-7 cursor-pointer rounded-full px-3 text-zinc-400 hover:text-zinc-100';
+      });
+      const before = document.getElementById('cr-before-layer');
+      const div = document.getElementById('cr-divider');
+      const slider = document.getElementById('cr-slider');
+      if (!before || !div || !slider) return;
+      if (mode === 'split') { before.style.clipPath = `inset(0 ${100 - slider.value}% 0 0)`; div.classList.remove('hidden'); slider.classList.remove('hidden'); }
+      else if (mode === 'before') { before.style.clipPath = 'inset(0 0 0 0)'; div.classList.add('hidden'); slider.classList.add('hidden'); }
+      else { before.style.clipPath = 'inset(0 100% 0 0)'; div.classList.add('hidden'); slider.classList.add('hidden'); }
+    };
+    window.commitMaskModal = () => {
+      const tab = getTab();
+      tab.hasMask = mStrokes.length > 0;
+      if (tab.hasOutput) tab.upstreamStale = true;
+      closeModal('modal-mask');
+      renderAll();
+      if (tab.upstreamStale) flashToast('蒙版已更新 · 下游成品已标记「上游已更新」');
+    };
+
+    window.sendMockChat = () => {
+      const input = document.getElementById('ai-chat-input');
+      const txt = input.value.trim();
+      if (!txt) return;
+      input.value = '';
+      const feed = document.getElementById('ai-chat-feed');
+      feed.innerHTML += `<div class="ml-auto w-fit max-w-[85%] rounded-2xl bg-white/[0.09] px-3.5 py-2 text-zinc-100">${txt.replace(/</g,'&lt;')}</div>`;
+      feed.innerHTML += `<div class="text-zinc-200">收到，建议先 1K 探路确认手势和比例，确认后切 4K 出正式图。</div>`;
+      feed.scrollTop = feed.scrollHeight;
+    };
+
+    // Draggable Proposal 4 Mini AI Bar
+    (() => {
+      const wrap = document.getElementById('ai-launcher-wrap');
+      const btn = document.getElementById('ai-launcher-btn');
+      let d = null;
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const rect = wrap.getBoundingClientRect();
+        btn.setPointerCapture(e.pointerId);
+        d = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ol: rect.left, ot: rect.top, moved: false };
+      });
+      btn.addEventListener('pointermove', (e) => {
+        if (!d || d.id !== e.pointerId) return;
+        const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+        if (!d.moved && Math.hypot(dx, dy) > 5) d.moved = true;
+        if (d.moved) {
+          const x = Math.max(12, Math.min(window.innerWidth - 228, d.ol + dx));
+          const y = Math.max(64, Math.min(window.innerHeight - 56, d.ot + dy));
+          wrap.style.left = x + 'px'; wrap.style.top = y + 'px'; wrap.style.right = 'auto'; wrap.style.bottom = 'auto';
+        }
+      });
+      btn.addEventListener('pointerup', (e) => {
+        if (!d || d.id !== e.pointerId) return;
+        const moved = d.moved; d = null;
+        if (!moved) toggleAiSidebar(true);
+      });
+    })();
+
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+      const lbOpen = !document.getElementById('modal-lightbox').classList.contains('hidden');
+      const anyModalOpen = ['modal-lightbox', 'modal-crop-review', 'modal-mask', 'modal-prompt', 'modal-settings'].some(
+        (id) => !document.getElementById(id).classList.contains('hidden')
+      );
+      if (lbOpen && e.code === 'Space' && !e.repeat) { e.preventDefault(); setLightboxPeek(true); return; }
+      if (lbOpen && e.key === 'ArrowLeft') { e.preventDefault(); stepLightboxVersion(-1); return; }
+      if (lbOpen && e.key === 'ArrowRight') { e.preventDefault(); stepLightboxVersion(1); return; }
+      if (!typing && !anyModalOpen && (e.key === 'Tab' || (e.shiftKey && e.code === 'Backslash'))) {
+        e.preventDefault();
+        toggleZenMode();
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (state.zenMode) { toggleZenMode(false); return; }
+        closePopovers(); closeAllDrawers(); closeStudioSelects();
+        ['modal-lightbox', 'modal-crop-review', 'modal-mask', 'modal-prompt', 'modal-settings'].forEach(closeModal);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(); }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' && lbState.peekOrig) setLightboxPeek(false);
+    });
+
+    // ==================== VIDEO NODE-WIRING STUDIO ENGINE (Complete Interactive Wiring Flow) ====================
+    const vState = {
+      selectedId: 'v-shot1',
+      toolMode: 'select',
+      connectingFrom: null,
+      drawerTab: null,
+      dockOpen: false,
+      nodes: [
+        { id: 'v-script', kind: 'text', title: '分镜脚本', x: 84, y: 92, w: 206, h: 126, prompt: '主镜慢推：滑雪场逆光雪花飞舞，手部轻转 LOVE 66 瓶身，瓶盖透出柔光。' },
+        { id: 'v-img1', kind: 'image', title: '首帧 · 滑雪_LOVE66', tag: '同步 4K 成品', x: 84, y: 242, w: 206, h: 144, grad: 'from-sky-800 via-slate-800 to-orange-800/80' },
+        { id: 'v-img2', kind: 'image', title: '尾帧 · 水珠特写', tag: '关键帧参考', x: 84, y: 410, w: 206, h: 136, grad: 'from-cyan-900 via-slate-900 to-rose-900/75' },
+        {
+          id: 'v-shot1', kind: 'video', title: '镜头 01 · 滑雪手持主镜', x: 356, y: 174, w: 288, h: 208,
+          model: 'Seedance 2.0', ratio: '16:9', duration: '5s', inputMode: 'frames', audio: true,
+          starred: true, version: 'v2', running: false,
+          prompt: '@Image1 起幅缓慢微距推镜至 @Image2，雪粒逆光飘过，瓶身冷凝水珠微闪。',
+          grad: 'from-sky-900 via-slate-900 to-orange-950'
+        },
+        { id: 'v-tail1', kind: 'image', title: '镜头 01 · 抽出尾帧', tag: '自动接力', x: 706, y: 210, w: 196, h: 136, grad: 'from-cyan-900 via-slate-900 to-rose-900/75' },
+        {
+          id: 'v-shot2', kind: 'video', title: '镜头 02 · 产品微距旋转', x: 960, y: 174, w: 288, h: 208,
+          model: 'Veo 3.1 Fast', ratio: '16:9', duration: '5s', inputMode: 'reference', audio: false,
+          starred: false, version: 'v1', running: false,
+          prompt: '承接 @Image1 尾帧构图，镜头 180° 丝滑环绕 LOVE 66 瓶身，背景虚化光斑流动。',
+          grad: 'from-indigo-950 via-zinc-900 to-amber-950'
+        }
+      ],
+      edges: [
+        { id: 've-1', from: 'v-script', to: 'v-shot1' },
+        { id: 've-2', from: 'v-img1', to: 'v-shot1' },
+        { id: 've-3', from: 'v-img2', to: 'v-shot1' },
+        { id: 've-4', from: 'v-shot1', to: 'v-tail1' },
+        { id: 've-5', from: 'v-tail1', to: 'v-shot2' }
+      ]
+    };
+
+    window.setVideoToolMode = (m) => {
+      vState.toolMode = vState.toolMode === m && m === 'connect' ? 'select' : m;
+      vState.connectingFrom = null;
+      document.getElementById('vtool-select').className = vState.toolMode === 'select' ? 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/[0.12] text-zinc-50' : 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/[0.08]';
+      document.getElementById('vtool-connect').className = vState.toolMode === 'connect' ? 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-white/[0.16] text-zinc-50' : 'dock-tip grid h-8 w-8 cursor-pointer place-items-center rounded-full hover:bg-white/[0.08]';
+      if (vState.toolMode === 'connect') flashToast('连线模式已开启：先点源节点，再点目标节点');
+      renderVideoStudio();
+    };
+
+    window.selectVideoNode = (id, e) => {
+      if (e) e.stopPropagation();
+      if (vState.toolMode === 'connect' && id) {
+        if (!vState.connectingFrom) {
+          vState.connectingFrom = id;
+          flashToast('已选起点，请点击目标节点完成连线');
+        } else if (vState.connectingFrom !== id) {
+          if (!vState.edges.some((ed) => ed.from === vState.connectingFrom && ed.to === id)) {
+            vState.edges.push({ id: 've-' + Date.now(), from: vState.connectingFrom, to: id });
+            flashToast('连线已建立');
+          }
+          vState.connectingFrom = null;
+          vState.toolMode = 'select';
+          setVideoToolMode('select');
+          return;
+        }
+        renderVideoStudio();
+        return;
+      }
+      vState.selectedId = id;
+      renderVideoStudio();
+    };
+
+    window.removeVideoEdge = (edgeId, e) => {
+      if (e) e.stopPropagation();
+      vState.edges = vState.edges.filter((ed) => ed.id !== edgeId);
+      renderVideoStudio();
+      flashToast('已断开连线');
+    };
+
+    window.addVideoStudioNode = (kind, customTitle) => {
+      const idx = vState.nodes.length + 1;
+      const id = 'v-n-' + Date.now();
+      const x = 140 + (idx % 4) * 230;
+      const y = 120 + (idx % 3) * 145;
+      const node = kind === 'video'
+        ? { id, kind: 'video', title: customTitle || ('镜头 0' + (vState.nodes.filter((n) => n.kind === 'video').length + 1)), x, y, w: 288, h: 208, model: 'Seedance 2.0', ratio: '16:9', duration: '5s', inputMode: 'reference', audio: true, starred: false, version: 'v1', running: false, prompt: '', grad: 'from-slate-800 via-zinc-900 to-emerald-950' }
+        : kind === 'image'
+          ? { id, kind: 'image', title: customTitle || ('关键帧 ' + idx), tag: '参考帧', x, y, w: 206, h: 140, grad: 'from-sky-900 via-slate-800 to-orange-900/75' }
+          : { id, kind: 'text', title: customTitle || '脚本提示词', x, y, w: 206, h: 126, prompt: '描述运镜节奏、光影过渡与产品动作…' };
+      vState.nodes.push(node);
+      vState.selectedId = id;
+      renderVideoStudio();
+      flashToast('已添加：' + node.title);
+    };
+
+    window.extractTailAndSpawnNextShot = (shotId, e) => {
+      if (e) e.stopPropagation();
+      const src = vState.nodes.find((n) => n.id === shotId);
+      if (!src) return;
+      const tailId = 'v-tail-' + Date.now();
+      const nextId = 'v-shot-' + (Date.now() + 1);
+      const nextNum = vState.nodes.filter((n) => n.kind === 'video').length + 1;
+      vState.nodes.push(
+        { id: tailId, kind: 'image', title: `${src.title.split('·')[0].trim()} · 尾帧`, tag: '自动抽帧', x: src.x + 340, y: src.y + 36, w: 196, h: 136, grad: src.grad },
+        { id: nextId, kind: 'video', title: `镜头 0${nextNum} · 接力续拍`, x: src.x + 588, y: src.y, w: 288, h: 208, model: src.model, ratio: src.ratio, duration: '5s', inputMode: 'frames', audio: true, starred: false, version: 'v1', running: false, prompt: '承接 @Image1 尾帧动作，顺滑推近产品细节并切换逆光轮廓。', grad: 'from-teal-950 via-zinc-900 to-orange-950' }
+      );
+      vState.edges.push({ id: 've-' + Date.now(), from: shotId, to: tailId }, { id: 've-' + (Date.now() + 1), from: tailId, to: nextId });
+      vState.selectedId = nextId;
+      renderVideoStudio();
+      flashToast('已抽出尾帧并自动连线至下一镜头');
+    };
+
+    window.swapVideoFrames = (nodeId) => {
+      const incoming = vState.edges.filter((ed) => ed.to === nodeId);
+      const imgEdges = incoming.filter((ed) => vState.nodes.find((n) => n.id === ed.from)?.kind === 'image');
+      if (imgEdges.length >= 2) {
+        const i0 = vState.edges.indexOf(imgEdges[0]);
+        const i1 = vState.edges.indexOf(imgEdges[1]);
+        [vState.edges[i0], vState.edges[i1]] = [vState.edges[i1], vState.edges[i0]];
+        renderVideoStudio();
+        flashToast('已交换首帧与尾帧顺序');
+      }
+    };
+
+    window.updateVideoNodeField = (id, patch) => {
+      const n = vState.nodes.find((x) => x.id === id);
+      if (!n) return;
+      Object.assign(n, patch);
+      renderVideoStudio();
+    };
+
+    window.runVideoShotMock = (id) => {
+      const n = vState.nodes.find((x) => x.id === id);
+      if (!n) return;
+      n.running = !n.running;
+      renderVideoStudio();
+      if (n.running) {
+        setTimeout(() => {
+          n.running = false;
+          n.version = n.version === 'v1' ? 'v2' : 'v3';
+          renderVideoStudio();
+          flashToast(`${n.title} 生成完成（${n.version}）`);
+        }, 1400);
+      }
+    };
+
+    window.autoLayoutVideoNodes = () => {
+      const order = { text: 0, image: 1, video: 2 };
+      let vx = 88;
+      vState.nodes.forEach((n, idx) => {
+        if (n.id === 'v-script') { n.x = 84; n.y = 92; }
+        else if (n.id === 'v-img1') { n.x = 84; n.y = 242; }
+        else if (n.id === 'v-img2') { n.x = 84; n.y = 410; }
+        else if (n.id === 'v-shot1') { n.x = 356; n.y = 174; }
+        else if (n.id === 'v-tail1') { n.x = 706; n.y = 210; }
+        else if (n.id === 'v-shot2') { n.x = 960; n.y = 174; }
+        else { n.x = 356 + (idx % 3) * 300; n.y = 420; }
+      });
+      renderVideoStudio();
+      flashToast('已按连线拓扑整理视频画布');
+    };
+
+    window.toggleVideoDock = () => {
+      vState.dockOpen = !vState.dockOpen;
+      document.getElementById('video-bottom-dock').classList.toggle('hidden', !vState.dockOpen);
+      document.getElementById('video-bottom-tools').style.bottom = vState.dockOpen ? '170px' : '16px';
+      renderVideoStudio();
+    };
+
+    window.toggleVideoDrawer = (tab) => {
+      vState.drawerTab = vState.drawerTab === tab ? null : tab;
+      const drawer = document.getElementById('video-side-drawer');
+      drawer.classList.toggle('hidden', !vState.drawerTab);
+      if (!vState.drawerTab) return;
+      const titleEl = document.getElementById('video-drawer-title');
+      const bodyEl = document.getElementById('video-drawer-body');
+      if (vState.drawerTab === 'vnodes') {
+        titleEl.textContent = `视频节点 (${vState.nodes.length})`;
+        bodyEl.innerHTML = vState.nodes.map((n) => `<button onclick="selectVideoNode('${n.id}')" class="studio-menu-item justify-between ${n.id === vState.selectedId ? 'is-active' : ''}"><span class="truncate">${n.title}</span><span class="font-mono text-[10px] text-zinc-500">${n.kind}</span></button>`).join('');
+      } else if (vState.drawerTab === 'vpresets') {
+        titleEl.textContent = '运镜与节奏预设';
+        const presets = [
+          { t: '微距慢推 · 瓶身冷凝光', p: '100mm 微距镜头缓慢推进，逆光雪花飘过，水珠高光流动。' },
+          { t: '180° 商业产品环绕', p: '丝滑轨道 180 度环绕机身，侧逆光扫过 CNC 金属倒角。' },
+          { t: '第一视角手持动态', p: '14mm 广角轻晃第一视角，产品占据前景焦点，背景自然跟焦。' }
+        ];
+        bodyEl.innerHTML = presets.map((pr) => `<button onclick="if(vState.selectedId){updateVideoNodeField(vState.selectedId,{prompt:'${pr.p}'});flashToast('已套用运镜预设');}" class="w-full cursor-pointer rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5 text-left transition hover:border-white/25"><div class="font-medium text-zinc-100">${pr.t}</div><div class="mt-1 text-[10.5px] text-zinc-400">${pr.p}</div></button>`).join('');
+      } else {
+        titleEl.textContent = '同步图片画布成品';
+        bodyEl.innerHTML = `
+          <button onclick="addVideoStudioNode('image', '滑雪_LOVE66 4K 成品'); toggleVideoDrawer(null)" class="w-full cursor-pointer rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5 text-left transition hover:border-white/25">
+            <div class="mb-2 h-24 rounded-lg bg-gradient-to-br from-sky-800 via-slate-800 to-orange-800/80"></div>
+            <div class="font-medium text-zinc-100">滑雪_LOVE66（4K 成品）</div>
+            <div class="text-[10.5px] text-zinc-400">点击拉入视频画布作为关键帧</div>
+          </button>`;
+      }
+    };
+
+    function renderVideoStudio() {
+      const svg = document.getElementById('video-wires');
+      const box = document.getElementById('video-nodes');
+      const consoleEl = document.getElementById('video-floating-console');
+      if (!svg || !box) return;
+
+      const byId = Object.fromEntries(vState.nodes.map((n) => [n.id, n]));
+      svg.innerHTML = vState.edges.map((ed) => {
+        const s = byId[ed.from], t = byId[ed.to];
+        if (!s || !t) return '';
+        const x1 = s.x + s.w, y1 = s.y + s.h / 2;
+        const x2 = t.x, y2 = t.y + t.h / 2;
+        const dx = Math.max(54, Math.abs(x2 - x1) * 0.45);
+        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        const color = s.kind === 'text' ? '#a9a4ff' : s.kind === 'image' ? '#38bdf8' : '#9ec335';
+        const dash = t.running ? 'stroke-dasharray="6 6"' : '';
+        return `<g onclick="removeVideoEdge('${ed.id}', event)" class="cursor-pointer"><path d="${d}" fill="none" stroke="transparent" stroke-width="14"/><path d="${d}" fill="none" stroke="${color}" stroke-opacity="0.82" stroke-width="${t.running ? 2.4 : 1.8}" ${dash}/></g>`;
+      }).join('');
+
+      box.innerHTML = vState.nodes.map((n) => {
+        const isSel = n.id === vState.selectedId;
+        const isFrom = n.id === vState.connectingFrom;
+        const ring = isFrom ? 'ring-2 ring-white/45 border-white/50' : isSel ? 'studio-card-selected' : '';
+        const typeLabel = n.kind === 'video' ? '视频镜头' : n.kind === 'image' ? '关键帧参考' : '脚本 / 提示词';
+        const portColor = n.kind === 'text' ? 'bg-[#a9a4ff]' : n.kind === 'image' ? 'bg-sky-400' : 'bg-[#9ec335]';
+        return `<div onclick="selectVideoNode('${n.id}', event)" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px" class="studio-card ${ring} group absolute flex cursor-pointer flex-col p-2.5 transition">
+          <span class="pointer-events-none absolute -top-5 left-1 text-[10.5px] font-medium text-zinc-400">${typeLabel}</span>
+          ${n.kind !== 'text' ? `<span class="absolute -left-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-[#15171e] bg-zinc-300"></span>` : ''}
+          <span class="absolute -right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-[#15171e] ${portColor}"></span>
+
+          <div class="mb-2 flex items-center justify-between gap-1.5 text-[11.5px]">
+            <span class="truncate font-semibold text-zinc-100">${n.title}</span>
+            ${n.kind === 'video'
+              ? `<div class="flex items-center gap-1"><span class="rounded-full bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">${n.version}</span><button onclick="event.stopPropagation(); updateVideoNodeField('${n.id}', {starred: !vState.nodes.find(x=>x.id==='${n.id}').starred})" class="cursor-pointer text-[11px] ${n.starred ? 'text-amber-300' : 'text-zinc-500 hover:text-zinc-200'}">★</button></div>`
+              : `<span class="font-mono text-[10px] text-zinc-500">${n.tag || ''}</span>`}
+          </div>
+
+          ${n.kind === 'text'
+            ? `<div class="flex-1 rounded-[12px] bg-black/35 p-2.5 text-[11px] leading-[1.55] text-zinc-300">${n.prompt}</div>`
+            : `<div class="relative flex flex-1 flex-col justify-between overflow-hidden rounded-[12px] bg-gradient-to-br ${n.grad} p-2">
+                <div class="flex items-center justify-between">
+                  ${n.kind === 'video' ? `<span class="rounded-full bg-black/55 px-2 py-0.5 font-mono text-[10px] text-zinc-200">${n.model} · ${n.duration}</span>` : '<span></span>'}
+                  ${n.running ? `<span class="rounded-full bg-[#9ec335]/90 px-2 py-0.5 text-[10px] font-bold text-[#0c1204]">生成中…</span>` : ''}
+                </div>
+                ${n.kind === 'video' ? `<div class="mx-auto grid h-8 w-8 place-items-center rounded-full bg-black/45 text-xs text-white backdrop-blur">▶</div>` : ''}
+                ${n.kind === 'video'
+                  ? `<button onclick="extractTailAndSpawnNextShot('${n.id}', event)" class="w-full cursor-pointer rounded-lg bg-black/65 py-1 text-[10.5px] font-medium text-zinc-100 opacity-0 backdrop-blur transition hover:bg-black/85 group-hover:opacity-100">+ 抽尾帧接下一镜头</button>`
+                  : `<span class="text-[10px] text-zinc-300/80">拖线或点连线接入镜头</span>`}
+              </div>`}
+        </div>`;
+      }).join('');
+
+      renderVideoSelectionToolbar();
+
+      // Render Node-Anchored Floating Console for selected video/image node
+      const sel = vState.nodes.find((n) => n.id === vState.selectedId && n.kind === 'video');
+      if (!sel) {
+        consoleEl.classList.add('hidden');
+      } else {
+        const incoming = vState.edges.filter((ed) => ed.to === sel.id).map((ed) => byId[ed.from]).filter(Boolean);
+        const refImgs = incoming.filter((x) => x.kind === 'image');
+        const left = Math.max(76, Math.min(window.innerWidth - 630, Math.round(sel.x + sel.w / 2 - 305)));
+        const top = Math.max(72, Math.min(window.innerHeight - (vState.dockOpen ? 330 : 196), sel.y + sel.h + 14));
+        consoleEl.style.left = left + 'px';
+        consoleEl.style.top = top + 'px';
+        consoleEl.classList.remove('hidden');
+        consoleEl.innerHTML = `
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div class="inline-flex rounded-full bg-black/45 p-0.5 text-[11px]">
+                <button onclick="updateVideoNodeField('${sel.id}', {inputMode: 'reference'})" class="cursor-pointer rounded-full px-2.5 py-0.5 transition ${sel.inputMode === 'reference' ? 'bg-white/[0.15] font-semibold text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'}">多模态参考</button>
+                <button onclick="updateVideoNodeField('${sel.id}', {inputMode: 'frames'})" class="cursor-pointer rounded-full px-2.5 py-0.5 transition ${sel.inputMode === 'frames' ? 'bg-white/[0.15] font-semibold text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'}">首尾帧</button>
+              </div>
+              ${refImgs.map((img, i) => `<span class="inline-flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 text-[10.5px] font-medium text-sky-200">${sel.inputMode === 'frames' ? (i === 0 ? '首帧' : '尾帧') : '@Image' + (i + 1)} · ${img.title.split('·')[0].trim()}</span>`).join('')}
+              ${sel.inputMode === 'frames' && refImgs.length >= 2 ? `<button onclick="swapVideoFrames('${sel.id}')" class="cursor-pointer rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] text-zinc-200 hover:bg-white/[0.14]">⇄ 交换首尾</button>` : ''}
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="extractTailAndSpawnNextShot('${sel.id}', event)" class="fb-btn fb-accent h-7 px-2.5 text-[11px]">${FB_ICONS.link}<span>抽尾帧接下一镜</span></button>
+              <button onclick="updateVideoNodeField('${sel.id}', {starred: !vState.nodes.find(x=>x.id==='${sel.id}').starred})" data-tip="${sel.starred ? '取消星标' : '星标定版'}" class="dock-tip fb-btn fb-icon h-7 w-7 ${sel.starred ? 'text-amber-300' : ''}">${FB_ICONS.star}</button>
+              <button onclick="vState.edges=vState.edges.filter(ed=>ed.from!=='${sel.id}'&&ed.to!=='${sel.id}'); renderVideoStudio(); flashToast('已断开连线')" data-tip="断开连线" class="dock-tip fb-btn fb-icon h-7 w-7">${FB_ICONS.unlink}</button>
+              <button onclick="vState.nodes=vState.nodes.filter(x=>x.id!=='${sel.id}'); vState.edges=vState.edges.filter(ed=>ed.from!=='${sel.id}'&&ed.to!=='${sel.id}'); vState.selectedId=null; renderVideoStudio();" data-tip="删除镜头" class="dock-tip fb-btn fb-icon fb-danger h-7 w-7">${FB_ICONS.trash}</button>
+            </div>
+          </div>
+          <textarea oninput="vState.nodes.find(x=>x.id==='${sel.id}').prompt=this.value" rows="2" class="w-full resize-none rounded-[10px] border border-white/[0.08] bg-black/35 px-3 py-2 text-[12px] leading-[1.55] text-zinc-100 outline-none focus:border-white/30">${sel.prompt}</textarea>
+          <div class="mt-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <div class="relative">
+                <button onclick="toggleStudioSelect('vsel-model', event)" class="flex h-8 cursor-pointer items-center gap-1.5 rounded-[10px] border border-white/[0.08] bg-black/35 px-2.5 font-mono text-[11px] text-zinc-100 hover:border-white/[0.18]"><span>${sel.model}</span><svg class="h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div id="vsel-model" data-studio-select-menu="true" onclick="event.stopPropagation()" class="studio-menu hidden absolute bottom-[calc(100%+6px)] left-0 z-50 w-[180px] p-1">
+                  ${['Seedance 2.0','Veo 3.1 Fast','MiniMax H3'].map((m) => `<button onclick="updateVideoNodeField('${sel.id}', {model:'${m}'}); closeStudioSelects()" class="studio-menu-item justify-between font-mono text-[11px] ${sel.model === m ? 'is-active' : ''}"><span>${m}</span><span class="text-zinc-200">${sel.model === m ? '✓' : ''}</span></button>`).join('')}
+                </div>
+              </div>
+              <div class="relative">
+                <button onclick="toggleStudioSelect('vsel-ratio', event)" class="flex h-8 cursor-pointer items-center gap-1 rounded-[10px] border border-white/[0.08] bg-black/35 px-2.5 font-mono text-[11px] text-zinc-100 hover:border-white/[0.18]"><span>${sel.ratio}</span><svg class="h-3 w-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div id="vsel-ratio" data-studio-select-menu="true" onclick="event.stopPropagation()" class="studio-menu hidden absolute bottom-[calc(100%+6px)] left-0 z-50 w-[108px] p-1">
+                  ${['16:9','9:16','1:1'].map((r) => `<button onclick="updateVideoNodeField('${sel.id}', {ratio:'${r}'}); closeStudioSelects()" class="studio-menu-item justify-between font-mono text-[11px] ${sel.ratio === r ? 'is-active' : ''}"><span>${r}</span><span class="text-zinc-200">${sel.ratio === r ? '✓' : ''}</span></button>`).join('')}
+                </div>
+              </div>
+              <div class="inline-flex rounded-[10px] bg-black/35 p-0.5 font-mono text-[11px]">
+                ${['5s','10s'].map((d) => `<button onclick="updateVideoNodeField('${sel.id}', {duration:'${d}'})" class="cursor-pointer rounded-[7px] px-2 py-1 ${sel.duration === d ? 'bg-white/[0.15] font-semibold text-zinc-50' : 'text-zinc-400'}">${d}</button>`).join('')}
+              </div>
+            </div>
+            <button onclick="runVideoShotMock('${sel.id}')" class="h-8 cursor-pointer rounded-[10px] px-4 text-xs font-bold text-[#0c1204] transition active:scale-[0.97]" style="background: var(--b-lime);">${sel.running ? '停止' : '生成视频'}</button>
+          </div>`;
+      }
+
+      // Render Bottom Storyboard Clips Strip
+      const strip = document.getElementById('vdock-clips-strip');
+      if (strip) {
+        const shots = vState.nodes.filter((n) => n.kind === 'video');
+        strip.innerHTML = shots.map((s) => `<button onclick="selectVideoNode('${s.id}')" class="flex h-[76px] w-[144px] shrink-0 cursor-pointer flex-col justify-between rounded-[12px] border p-2 text-left bg-gradient-to-br ${s.grad} ${s.id === vState.selectedId ? 'border-white/50 shadow-[0_0_0_1px_rgba(255,255,255,0.2)]' : 'border-white/[0.1]'}"><span class="truncate text-[10.5px] font-medium text-zinc-100">${s.title}</span><span class="font-mono text-[10px] text-zinc-300">${s.duration} · ${s.version}</span></button>`).join('');
+      }
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
